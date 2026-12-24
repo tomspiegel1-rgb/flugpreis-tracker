@@ -1,12 +1,15 @@
-"""Tägliche Nachricht per Telegram, Fallback per E-Mail."""
+"""Tägliche Nachricht: E-Mail über GitHub (Bericht als Issue-Kommentar, GitHub mailt ihn dem
+Repo-Besitzer), Telegram und als Ersatz E-Mail über SMTP."""
 from __future__ import annotations
 
 import html
 import logging
+import os
 import smtplib
 from email.message import EmailMessage
 
 from .config import Config, secret
+from .grid import dest_minimum
 from .http import request_json, ssl_context
 from .scoring import fmt_hours
 
@@ -36,7 +39,7 @@ def offer_line(o: dict) -> str:
     return " · ".join(parts)
 
 
-def compose(cfg: Config, view: dict, run_info: dict) -> tuple[str, str, bool]:
+def compose(cfg: Config, view: dict, run_info: dict, top: int = 5) -> tuple[str, str, bool]:
     """(Betreff, Text in einfachem HTML, ist_alarm)."""
     url = cfg.general.get("dashboard_url", "")
     n = view.get("travelers", 2)
@@ -48,8 +51,10 @@ def compose(cfg: Config, view: dict, run_info: dict) -> tuple[str, str, bool]:
         lines += [f"• {html.escape(a)}" for a in alerts]
     g = view.get("grid")
     if g and g["top"]:
+        lines += ["", " · ".join(f"{html.escape(cfg.dest_names.get(d, d))} ab <b>{eur(p)}</b>"
+                                 for d, p in sorted(dest_minimum(g).items(), key=lambda x: x[1]))]
         lines += ["", f"<b>Günstigste Kombinationen</b> ({g['fresh']} von {g['total']} heute geprüft, max. 1 Stopp)"]
-        for t in g["top"][:5]:
+        for t in g["top"][:top]:
             diff = t["price_pp"] - t["prev"] if t.get("prev") else 0
             trend = "" if abs(diff) < 1 else f" {'▼' if diff < 0 else '▲'}{abs(diff):.0f}"
             lines.append(f"• <b>{eur(t['price_pp'])}</b> {t['dest']} {ddmm(t['dep_date'])}–{ddmm(t['ret_date'])} "
@@ -130,16 +135,53 @@ def email_ready() -> bool:
     return bool(secret("SMTP_USER") and secret("SMTP_PASSWORD"))
 
 
+REPORT_TITLE = "Täglicher Flugpreis-Bericht"
+BOT = "github-actions[bot]"
+
+
+def github_ready() -> bool:
+    return bool(secret("GITHUB_TOKEN") and secret("GITHUB_REPOSITORY"))
+
+
+def send_github_mail(subject: str, html_text: str, is_alert: bool) -> str:
+    """Bericht als Kommentar in einem festen Issue; ein Preisalarm bekommt ein eigenes Issue
+    (= eigene Mail mit Preis im Betreff). GitHub schickt beides per E-Mail an den Besitzer."""
+    repo = secret("GITHUB_REPOSITORY")
+    api = f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/{repo}/issues"
+    headers = {"Authorization": f"Bearer {secret('GITHUB_TOKEN')}", "Accept": "application/vnd.github+json",
+               "X-GitHub-Api-Version": "2022-11-28"}
+    body = html_text.replace("\n", "<br>\n") + f"\n\n<sub>Bericht für @{repo.split('/')[0]}</sub>"
+
+    def post(url: str, data: dict) -> dict:
+        # nur ein Versuch, sonst käme die Mail im Zweifel doppelt
+        return request_json(url, method="POST", data=data, headers=headers, timeout=30, retries=1)
+    if is_alert:
+        return post(api, {"title": subject, "body": body})["html_url"]
+    # Repo ist öffentlich: nur das vom Bot selbst angelegte Issue verwenden
+    issues = request_json(api, params={"state": "open", "per_page": 100}, headers=headers, timeout=30)
+    for i in issues:
+        if i["title"] == REPORT_TITLE and i["user"]["login"] == BOT:
+            return post(f"{api}/{i['number']}/comments", {"body": body})["html_url"]
+    return post(api, {"title": REPORT_TITLE, "body": body})["html_url"]
+
+
 def send_daily(cfg: Config, view: dict, run_info: dict) -> str:
     subject, text, is_alert = compose(cfg, view, run_info)
     a = cfg.alerts
     if run_info.get("mode") == "mock":
         log.info("Mock-Modus: keine Nachricht verschickt.\n%s", text)
         return "mock (nicht gesendet)"
+    sent = []
+    if github_ready() and a.get("github_mail", True):
+        try:
+            send_github_mail(subject, compose(cfg, view, run_info, top=10)[1], is_alert)
+            sent.append("github-mail")
+        except Exception as e:  # die anderen Wege trotzdem versuchen
+            log.warning("Mail über GitHub fehlgeschlagen: %s", e)
     if telegram_ready() and (a.get("telegram_daily", True) or is_alert):
         send_telegram(text)
-        return "telegram"
-    if email_ready() and a.get("email_fallback", True):
+        sent.append("telegram")
+    if not sent and email_ready() and a.get("email_fallback", True):
         send_email(subject, text)
-        return "email"
-    return "keine Benachrichtigung eingerichtet"
+        sent.append("email")
+    return ", ".join(sent) or "keine Benachrichtigung eingerichtet"

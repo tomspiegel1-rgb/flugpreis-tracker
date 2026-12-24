@@ -20,7 +20,7 @@ Begründungen und Rechnung stehen in [DECISIONS.md](DECISIONS.md).
 2. Der Planer wählt die heutigen Abfragen aus, innerhalb des Budgets.
 3. Die Preise werden geholt, bewertet und in `data/` gespeichert (als Commit im Repo).
 4. Das Dashboard wird neu gebaut und auf GitHub Pages veröffentlicht.
-5. Telegram (oder E-Mail) meldet den Bestpreis, bei einem Preisalarm extra hervorgehoben.
+5. Den Bericht bekommst du per E-Mail: Er landet als Kommentar im Issue „Täglicher Flugpreis-Bericht“, und GitHub mailt ihn dir. Ein Preisalarm kommt als eigene Mail. Telegram ist zusätzlich möglich. Abschalten: `[alerts] github_mail = false`.
 
 Fällt die API aus, bleibt das Dashboard mit den letzten Daten online und zeigt eine rote Warnung.
 

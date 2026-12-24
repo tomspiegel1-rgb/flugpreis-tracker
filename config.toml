@@ -86,6 +86,8 @@ threshold_eur_pp = 600
 # ... oder um mehr als so viel Prozent seit der letzten Abfrage fällt
 drop_percent = 8
 telegram_daily = true
+# Bericht bei jedem Lauf als E-Mail über GitHub (an die Adresse deines GitHub-Accounts)
+github_mail = true
 email_fallback = true
 
 [providers]

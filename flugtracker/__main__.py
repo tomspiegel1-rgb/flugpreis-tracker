@@ -8,6 +8,7 @@
   test-api    eine echte Test-Abfrage FRA–HAN (verbraucht 1 Abfrage)
   test-notify Test-Nachricht an Telegram bzw. E-Mail
   telegram-chat-id  Chat-ID ermitteln (vorher dem Bot eine Nachricht schicken)
+  send-report Bericht mit dem gespeicherten Stand verschicken (fragt nichts ab)
   status      Exit-Code 1, wenn der letzte Lauf fehlgeschlagen ist (für GitHub Actions)
 """
 from __future__ import annotations
@@ -26,7 +27,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="flugtracker", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=["run", "build", "demo", "budget", "plan", "test-api",
-                                        "test-notify", "status", "telegram-chat-id"])
+                                        "test-notify", "send-report", "status", "telegram-chat-id"])
     ap.add_argument("--mock", action="store_true", help="Beispieldaten statt echter API")
     ap.add_argument("--force", action="store_true", help="auch wenn pausiert/schon gelaufen")
     ap.add_argument("--scheduled", action="store_true", help="Aufruf durch Zeitplan (Uhrzeit-Prüfung)")
@@ -126,6 +127,20 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "test-api":
         return _test_api(cfg)
+
+    if args.command == "send-report":
+        from .analysis import build_view
+        from .notify import send_daily
+        from .runner import data_dir_for
+        from .storage import Store
+        store = Store(data_dir_for(mode))
+        days = store.offer_days() + store.grid_days()
+        if not days:
+            print("Noch keine Daten gespeichert.")
+            return 1
+        result = send_daily(cfg, build_view(store, cfg, max(days)), store.state().get("last_run") or {})
+        print("Verschickt über:", result)
+        return 0 if "mail" in result or "telegram" in result else 1
 
     if args.command == "test-notify":
         from .notify import email_ready, send_email, send_telegram, telegram_ready

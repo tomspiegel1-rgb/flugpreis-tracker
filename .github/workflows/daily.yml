@@ -13,6 +13,10 @@ on:
         description: "Auch abfragen, wenn heute schon gelaufen oder pausiert"
         type: boolean
         default: true
+      report_only:
+        description: "Nur den Bericht mit dem letzten Stand mailen, nichts abfragen"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths: ["web/**", "config.toml", "flugtracker/**"]
@@ -21,6 +25,7 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  issues: write      # täglicher Bericht → E-Mail von GitHub
 
 concurrency:
   group: flugpreise
@@ -46,9 +51,16 @@ jobs:
       - name: Tests
         run: python -m unittest discover -s tests -t tests
 
-      - name: Preise abfragen
-        if: github.event_name != 'push'
+      - name: Nur Bericht mailen
+        if: inputs.report_only == true
         env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m flugtracker send-report
+
+      - name: Preise abfragen
+        if: github.event_name != 'push' && inputs.report_only != true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
           SERPENT_API_KEY: ${{ secrets.SERPENT_API_KEY }}
           SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
           TOOLZERHUB_API_KEY: ${{ secrets.TOOLZERHUB_API_KEY }}

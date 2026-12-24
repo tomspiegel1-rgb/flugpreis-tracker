@@ -16,7 +16,7 @@ timezone = "Europe/Berlin"
 # Uhrzeit (deutsche Zeit), ab der der tägliche Lauf startet.
 run_hour_local = 7
 # Wird nach der Einrichtung eingetragen (für Links in Telegram/E-Mail).
-dashboard_url = ""
+dashboard_url = "https://tomspiegel1-rgb.github.io/flugpreis-tracker/"
 
 [trip]
 origin = "FRA"

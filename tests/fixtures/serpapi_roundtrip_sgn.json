@@ -1,0 +1,20 @@
+{
+  "search_metadata": {"id": "abc", "status": "Success", "google_flights_url": "https://www.google.com/travel/flights?hl=de", "cached": false},
+  "best_flights": [
+    {"flights": [
+      {"departure_airport": {"name": "Frankfurt am Main", "id": "FRA", "time": "2027-09-08 18:55"}, "arrival_airport": {"name": "Istanbul", "id": "IST", "time": "2027-09-08 23:05"}, "duration": 190, "airline": "Turkish Airlines", "flight_number": "TK 1588", "travel_class": "Economy", "extensions": []},
+      {"departure_airport": {"name": "Istanbul", "id": "IST", "time": "2027-09-09 01:25"}, "arrival_airport": {"name": "Tan Son Nhat", "id": "SGN", "time": "2027-09-09 15:15"}, "duration": 590, "airline": "Turkish Airlines", "flight_number": "TK 162", "travel_class": "Economy", "overnight": true, "extensions": []}
+     ],
+     "layovers": [{"duration": 140, "name": "Istanbul Airport", "id": "IST", "overnight": true}],
+     "total_duration": 920, "price": 718, "type": "Round trip", "extensions": ["Checked baggage for a fee"], "departure_token": "serp-dep-tk"}
+  ],
+  "other_flights": [
+    {"flights": [
+      {"departure_airport": {"name": "Frankfurt am Main", "id": "FRA", "time": "2027-09-08 10:00"}, "arrival_airport": {"name": "Paris CDG", "id": "CDG", "time": "2027-09-08 11:15"}, "duration": 75, "airline": "Air France", "flight_number": "AF 1019"},
+      {"departure_airport": {"name": "Paris Orly", "id": "ORY", "time": "2027-09-08 15:00"}, "arrival_airport": {"name": "Tan Son Nhat", "id": "SGN", "time": "2027-09-09 09:30"}, "duration": 750, "airline": "French Bee", "flight_number": "BF 100"}
+     ],
+     "layovers": [{"duration": 225, "name": "Paris CDG", "id": "CDG", "change_of_airport": true}],
+     "total_duration": 1050, "price": 640, "type": "Round trip", "departure_token": "serp-dep-af"}
+  ],
+  "price_insights": {"lowest_price": 640, "price_level": "typical", "typical_price_range": [690, 780]}
+}

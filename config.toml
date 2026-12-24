@@ -1,0 +1,194 @@
+# ============================================================
+#  Flugpreis-Tracker Frankfurt → Vietnam (September 2027)
+#  Alle Einstellungen stehen hier. Nach einer Änderung einfach
+#  committen und pushen – der nächste Lauf nutzt sie automatisch.
+# ============================================================
+
+[general]
+# Pausieren: auf true setzen, committen, pushen. Dashboard bleibt online.
+paused = false
+# Nach diesem Datum fragt die App automatisch nichts mehr ab.
+end_date = "2027-09-15"
+# "auto" = echte Daten, wenn ein API-Key da ist, sonst Mock (nur lokal).
+# "mock" = immer Beispieldaten, "live" = immer echte Daten.
+mode = "auto"
+timezone = "Europe/Berlin"
+# Uhrzeit (deutsche Zeit), ab der der tägliche Lauf startet.
+run_hour_local = 7
+# Wird nach der Einrichtung eingetragen (für Links in Telegram/E-Mail).
+dashboard_url = ""
+
+[trip]
+origin = "FRA"
+departure_from = "2027-09-01"
+departure_to = "2027-09-15"
+# Reisende für die Anzeige "für 2". Abgefragt wird immer 1 Erwachsener
+# (Preis pro Person), siehe DECISIONS.md.
+travelers = 2
+currency = "EUR"
+country = "de"
+language = "de"
+
+# Jede Kombination aus Hinflugtag (oben: departure_from … departure_to)
+# und Rückflugtag wird geprüft: 15 × 15 = 225 je Ziel.
+[grid]
+enabled = true
+return_from = "2027-09-16"
+return_to = "2027-09-30"
+destinations = ["HAN", "SGN", "DAD"]
+destinations_free = ["HAN", "SGN"]   # im Gratis-Modus
+# Für so viele der günstigsten Kombinationen werden täglich die echten Flüge gesucht
+details_per_day = 4
+details_per_day_free = 1
+details_max_age_days = 5
+parallel = 3
+# Vergleichspreis für diese Treffer: "fluege.de" (kostenlos) oder ""
+compare = "fluege.de"
+
+# Die Abschnitte track_a, track_b und schedule gelten nur mit [grid] enabled = false.
+[track_a]
+label = "Spur A – zu zweit"
+stay_min = 14
+stay_max = 21
+stay_preferred = 17
+
+[track_b]
+label = "Spur B – nur ich"
+stay_min = 35
+stay_max = 42
+# Auch zwei getrennte One-Way-Tickets prüfen?
+check_one_way = true
+
+[destinations.names]
+HAN = "Hanoi"
+SGN = "Ho-Chi-Minh-Stadt"
+LTH = "Ho-Chi-Minh (Long Thanh, neu)"
+DAD = "Da Nang"
+CXR = "Nha Trang / Cam Ranh"
+PQC = "Phu Quoc"
+
+[filters]
+# Regeln für die Rangliste "Empfehlung"
+max_stops = 1                # pro Richtung
+max_leg_hours = 20           # Reisezeit pro Richtung
+allow_self_transfer = false  # eigener Transfer / getrennte Tickets
+allow_airport_change = false # Flughafenwechsel beim Umsteigen
+# Nur Warnhinweise
+short_layover_minutes = 60
+long_layover_hours = 8
+# Plausibilitätsprüfung: Preise pro Person außerhalb gelten als Parserfehler
+plausible_min_eur = 200
+plausible_max_eur = 6000
+
+[alerts]
+# Extra-Alarm, wenn ein empfohlener Flug darunter fällt (€ pro Person)
+threshold_eur_pp = 600
+# ... oder um mehr als so viel Prozent seit der letzten Abfrage fällt
+drop_percent = 8
+telegram_daily = true
+email_fallback = true
+
+[providers]
+# Hauptquelle:
+#   "serpapi" = GRATIS: 250 Suchen/Monat. Das ganze Raster ist etwa alle 5 Tage durch.
+#   "toolzer" = Toolzer Hub, ca. 1,60 €/Monat (5 $ Einzahlung). Jeden Tag das ganze Raster.
+#   "serpent" = Serpent API, kann kein Raster (nur mit [grid] enabled = false).
+primary = "serpapi"
+# Gegencheck mit gecachten Preisen (kostenlos, optional): "travelpayouts" oder ""
+crosscheck = "travelpayouts"
+# Wie viele der günstigsten Kandidaten pro Spur täglich im Detail geprüft
+# werden (Rückflug + Buchungsanbieter, je 2 Abfragen extra).
+details_top_n = 3
+
+[budget]
+monthly_eur = 5.0
+usd_to_eur = 0.90
+# Toolzer Hub, Stand 24.12.2026 ("Start"-Preis)
+usd_per_1k_toolzer = 1.50
+# Preis pro 1.000 Abfragen in USD (Serpent "Default"-Stufe, Stand 20.12.2026).
+# Serpent kündigt an, dass Preise ab 1.1.2027 steigen könnten – dann hier anpassen,
+# der Planer kürzt automatisch die unwichtigsten Gruppen.
+usd_per_1k_calls = 0.60
+# Gratis-Modus: Suchen pro Monat. Der Planer geht nie darüber.
+serpapi_free_searches = 245   # 5 Reserve für Tests von Hand (Gratis-Plan: 250)
+# So viele davon pro Tag (der allererste Lauf prüft einmal das ganze Raster)
+serpapi_calls_per_day = 7
+
+# ------------------------------------------------------------
+#  Abfrageplan. Jede Gruppe wird alle "every_days" Tage abgefragt,
+#  gleichmäßig über die Tage verteilt. priority 1 = am wichtigsten
+#  (wird bei knappem Budget zuletzt gekürzt).
+#  kind: roundtrip | openjaw | oneway
+# ------------------------------------------------------------
+
+[[schedule]]
+name = "A Kern: 17 Tage, HAN/SGN/DAD"
+track = "A"
+kind = "roundtrip"
+destinations = ["HAN", "SGN", "DAD"]
+stays = [17]
+every_days = 1
+priority = 1
+
+[[schedule]]
+name = "A Kern: Gabelflug HAN↔SGN, 17 Tage"
+track = "A"
+kind = "openjaw"
+pairs = [["HAN", "SGN"], ["SGN", "HAN"]]
+stays = [17]
+every_days = 2
+priority = 2
+
+[[schedule]]
+name = "A andere Aufenthaltslängen, HAN/SGN/DAD"
+track = "A"
+kind = "roundtrip"
+destinations = ["HAN", "SGN", "DAD"]
+stays = [14, 15, 16, 18, 19, 20, 21]
+every_days = 7
+priority = 3
+
+[[schedule]]
+name = "A kleinere Flughäfen, 17 Tage"
+track = "A"
+kind = "roundtrip"
+destinations = ["CXR", "PQC", "LTH"]
+stays = [17]
+every_days = 3
+priority = 3
+
+[[schedule]]
+name = "A Gabelflüge mit Da Nang, 17 Tage"
+track = "A"
+kind = "openjaw"
+pairs = [["HAN", "DAD"], ["DAD", "HAN"], ["DAD", "SGN"], ["SGN", "DAD"]]
+stays = [17]
+every_days = 4
+priority = 4
+
+[[schedule]]
+name = "B Hin+Rück, 35/38/42 Tage"
+track = "B"
+kind = "roundtrip"
+destinations = ["HAN", "SGN", "DAD"]
+stays = [35, 38, 42]
+every_days = 3
+priority = 2
+
+[[schedule]]
+name = "B One-Way hin"
+track = "B"
+kind = "oneway_out"
+destinations = ["HAN", "SGN", "DAD"]
+every_days = 3
+priority = 3
+
+[[schedule]]
+name = "B One-Way zurück"
+track = "B"
+kind = "oneway_back"
+destinations = ["HAN", "SGN", "DAD"]
+# Rückflugtage = jeder 2. Tag im Fenster Hinflug+35 … Hinflug+42
+return_day_step = 2
+every_days = 3
+priority = 3

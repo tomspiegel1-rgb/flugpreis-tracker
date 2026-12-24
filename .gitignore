@@ -1,0 +1,12 @@
+# Secrets – niemals committen
+.env
+.env.*
+!.env.example
+
+# Lokale Dateien
+demo-data/
+site/
+__pycache__/
+*.pyc
+.DS_Store
+.venv/

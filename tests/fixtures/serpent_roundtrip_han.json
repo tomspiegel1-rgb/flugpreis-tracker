@@ -1,0 +1,87 @@
+{
+  "success": true,
+  "departure_id": "FRA",
+  "arrival_id": "HAN",
+  "outbound_date": "2027-09-08",
+  "return_date": "2027-09-25",
+  "currency": "EUR",
+  "flights": [
+    {
+      "airlines": ["LOT"],
+      "price": 671,
+      "total_duration": 880,
+      "stops": 1,
+      "segments": [
+        {"airline": "LOT", "flight_number": "LO 380", "departure_airport": {"id": "FRA", "name": "Frankfurt am Main"}, "arrival_airport": {"id": "WAW", "name": "Warschau Chopin"}, "departure_time": "2027-09-08T12:10", "arrival_time": "2027-09-08T13:55", "duration": 105, "airplane": "Embraer 195", "codeshares": []},
+        {"airline": "LOT", "flight_number": "LO 89", "departure_airport": {"id": "WAW", "name": "Warschau Chopin"}, "arrival_airport": {"id": "HAN", "name": "Noi Bai"}, "departure_time": "2027-09-08T16:40", "arrival_time": "2027-09-09T07:50", "duration": 610, "airplane": "Boeing 787-9", "codeshares": []}
+      ],
+      "layovers": [],
+      "best": true,
+      "departure_token": "dep-LOT",
+      "booking_token": "book-LOT"
+    },
+    {
+      "airlines": ["Condor", "VietJet Air"],
+      "price": 548,
+      "total_duration": 995,
+      "stops": 1,
+      "extensions": ["Self transfer"],
+      "segments": [
+        {"airline": "Condor", "flight_number": "DE 2052", "departure_airport": {"id": "FRA", "name": "Frankfurt am Main"}, "arrival_airport": {"id": "BKK", "name": "Suvarnabhumi"}, "departure_time": "2027-09-08T17:35", "arrival_time": "2027-09-09T10:25", "duration": 650, "airplane": "Airbus A330neo", "codeshares": []},
+        {"airline": "VietJet Air", "flight_number": "VJ 902", "departure_airport": {"id": "DMK", "name": "Don Mueang"}, "arrival_airport": {"id": "HAN", "name": "Noi Bai"}, "departure_time": "2027-09-09T14:30", "arrival_time": "2027-09-09T16:10", "duration": 100, "airplane": "Airbus A321", "codeshares": []}
+      ],
+      "layovers": [],
+      "best": false,
+      "departure_token": "dep-ST",
+      "booking_token": "book-ST"
+    },
+    {
+      "airlines": ["Air India", "Thai AirAsia"],
+      "price": 589,
+      "total_duration": 1715,
+      "stops": 2,
+      "segments": [
+        {"airline": "Air India", "flight_number": "AI 120", "departure_airport": {"id": "FRA", "name": "Frankfurt am Main"}, "arrival_airport": {"id": "DEL", "name": "Delhi"}, "departure_time": "2027-09-08T21:00", "arrival_time": "2027-09-09T08:30", "duration": 480, "airplane": "Boeing 777", "codeshares": []},
+        {"airline": "Air India", "flight_number": "AI 332", "departure_airport": {"id": "DEL", "name": "Delhi"}, "arrival_airport": {"id": "BKK", "name": "Suvarnabhumi"}, "departure_time": "2027-09-09T13:30", "arrival_time": "2027-09-09T19:15", "duration": 255, "airplane": "Airbus A320", "codeshares": []},
+        {"airline": "Thai AirAsia", "flight_number": "FD 640", "departure_airport": {"id": "BKK", "name": "Suvarnabhumi"}, "arrival_airport": {"id": "HAN", "name": "Noi Bai"}, "departure_time": "2027-09-10T06:35", "arrival_time": "2027-09-10T08:15", "duration": 100, "airplane": "Airbus A320", "codeshares": []}
+      ],
+      "layovers": [],
+      "best": false,
+      "departure_token": "dep-AI",
+      "booking_token": "book-AI"
+    },
+    {
+      "airlines": ["Qatar Airways"],
+      "price": 712,
+      "total_duration": 920,
+      "stops": 1,
+      "segments": [
+        {"airline": "Qatar Airways", "flight_number": "QR 68", "departure_airport": {"id": "FRA", "name": "Frankfurt am Main"}, "arrival_airport": {"id": "DOH", "name": "Hamad"}, "departure_time": "2027-09-08T16:40", "arrival_time": "2027-09-08T23:00", "duration": 380, "airplane": "Boeing 787", "codeshares": ["Lufthansa LH 1234"]},
+        {"airline": "Qatar Airways", "flight_number": "QR 976", "departure_airport": {"id": "DOH", "name": "Hamad"}, "arrival_airport": {"id": "HAN", "name": "Noi Bai"}, "departure_time": "2027-09-09T01:00", "arrival_time": "2027-09-09T12:00", "duration": 420, "airplane": "Boeing 787", "codeshares": []}
+      ],
+      "layovers": [],
+      "best": false,
+      "departure_token": "dep-QR",
+      "booking_token": "book-QR"
+    },
+    {
+      "airlines": ["Lufthansa"],
+      "price": null,
+      "total_duration": 760,
+      "stops": 0,
+      "segments": [
+        {"airline": "Vietnam Airlines", "flight_number": "VN 36", "departure_airport": {"id": "FRA", "name": "Frankfurt am Main"}, "arrival_airport": {"id": "HAN", "name": "Noi Bai"}, "departure_time": "2027-09-08T13:45", "arrival_time": "2027-09-09T06:15", "duration": 690, "airplane": "Boeing 787", "codeshares": []}
+      ],
+      "layovers": [],
+      "best": false,
+      "departure_token": "",
+      "booking_token": ""
+    }
+  ],
+  "lowest_price": 548,
+  "price_level": "typical",
+  "typical_price_low": 620,
+  "typical_price_high": 790,
+  "price_history": [{"date": "2026-12-19", "price": 548}],
+  "booking_options": []
+}

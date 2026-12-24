@@ -1,0 +1,5 @@
+{"success": true, "currency": "eur", "data": [
+  {"origin": "FRA", "destination": "HAN", "origin_airport": "FRA", "destination_airport": "HAN", "price": 655, "airline": "LO", "flight_number": "389", "departure_at": "2027-09-08T12:10:00+02:00", "return_at": "2027-09-25T10:25:00+07:00", "transfers": 1, "return_transfers": 1, "duration": 1900, "link": "/search/FRA0809HAN25091?t=abc"},
+  {"origin": "FRA", "destination": "HAN", "price": 590, "airline": "CA", "departure_at": "2027-09-02T20:10:00+02:00", "return_at": "2027-10-20T08:00:00+07:00", "transfers": 1, "return_transfers": 1, "link": "/search/x"},
+  {"origin": "FRA", "destination": "HAN", "price": 610, "airline": "TK", "departure_at": "2027-09-20T18:55:00+02:00", "return_at": "2027-10-05T10:00:00+07:00", "transfers": 1, "return_transfers": 1, "link": "/search/y"}
+]}

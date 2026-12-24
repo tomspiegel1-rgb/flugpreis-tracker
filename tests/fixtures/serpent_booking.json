@@ -1,0 +1,9 @@
+{
+  "success": true, "flights": [],
+  "booking_options": [
+    {"seller": "Kiwi.com", "price": 640, "link": "https://www.google.com/travel/clk/kiwi", "phone": "", "flight_numbers": ["LO 380", "LO 89", "LO 90", "LO 379"],
+     "tickets": [{"seller": "LOT", "price": 330, "link": "x", "flight_numbers": ["LO 380", "LO 89"]}, {"seller": "LOT", "price": 310, "link": "y", "flight_numbers": ["LO 90", "LO 379"]}]},
+    {"seller": "Opodo", "price": 662, "link": "https://www.google.com/travel/clk/opodo", "phone": "", "flight_numbers": ["LO 380", "LO 89", "LO 90", "LO 379"], "tickets": []},
+    {"seller": "LOT", "price": 671, "link": "https://www.google.com/travel/clk/lot", "phone": "", "flight_numbers": ["LO 380", "LO 89", "LO 90", "LO 379"], "tickets": []}
+  ]
+}

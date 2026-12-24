@@ -1,0 +1,17 @@
+{
+  "success": true, "departure_id": "FRA", "arrival_id": "HAN", "outbound_date": "2027-09-08", "return_date": "2027-09-25", "currency": "EUR",
+  "flights": [
+    {"airlines": ["LOT"], "price": 671, "total_duration": 1025, "stops": 1,
+     "segments": [
+       {"airline": "LOT", "flight_number": "LO 90", "departure_airport": {"id": "HAN", "name": "Noi Bai"}, "arrival_airport": {"id": "WAW", "name": "Warschau"}, "departure_time": "2027-09-25T10:25", "arrival_time": "2027-09-25T17:00", "duration": 695, "codeshares": []},
+       {"airline": "LOT", "flight_number": "LO 379", "departure_airport": {"id": "WAW", "name": "Warschau"}, "arrival_airport": {"id": "FRA", "name": "Frankfurt"}, "departure_time": "2027-09-25T20:05", "arrival_time": "2027-09-25T21:55", "duration": 110, "codeshares": []}
+     ], "layovers": [], "best": true, "departure_token": "", "booking_token": "book-LOT-LOT"},
+    {"airlines": ["LOT", "Air China"], "price": 652, "total_duration": 1580, "stops": 2,
+     "segments": [
+       {"airline": "Air China", "flight_number": "CA 742", "departure_airport": {"id": "HAN", "name": "Noi Bai"}, "arrival_airport": {"id": "PEK", "name": "Peking"}, "departure_time": "2027-09-25T08:00", "arrival_time": "2027-09-25T12:00", "duration": 240, "codeshares": []},
+       {"airline": "Air China", "flight_number": "CA 931", "departure_airport": {"id": "PEK", "name": "Peking"}, "arrival_airport": {"id": "MUC", "name": "München"}, "departure_time": "2027-09-26T01:30", "arrival_time": "2027-09-26T06:00", "duration": 630, "codeshares": []},
+       {"airline": "LOT", "flight_number": "LO 1", "departure_airport": {"id": "MUC", "name": "München"}, "arrival_airport": {"id": "FRA", "name": "Frankfurt"}, "departure_time": "2027-09-26T08:00", "arrival_time": "2027-09-26T09:00", "duration": 60, "codeshares": []}
+     ], "layovers": [], "best": false, "departure_token": "", "booking_token": "book-LOT-CA"}
+  ],
+  "lowest_price": 652, "price_level": "typical", "typical_price_low": null, "typical_price_high": null, "price_history": [], "booking_options": []
+}

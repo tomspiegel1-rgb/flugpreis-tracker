@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#141414">
+  <meta name="robots" content="noindex">
+  <title>Flugpreise FRA → Vietnam · Sept. 2027</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✈️</text></svg>">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+  <script src="data.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>FRA → Vietnam <span class="muted">· Sept. 2027</span></h1>
+      <div id="updated" class="updated"></div>
+    </div>
+    <div id="modeBadge"></div>
+  </header>
+
+  <div id="banners"></div>
+
+  <section class="heroes" id="heroes"></section>
+
+  <section class="card" id="matrixCard" hidden>
+    <div class="section-head">
+      <h2>Jede Kombination: Hinflug × Rückflug</h2>
+      <span class="muted small" id="mStatus"></span>
+    </div>
+    <div class="seg" id="mDest"></div>
+    <div class="table-wrap"><table class="grid matrix" id="matrix"></table></div>
+    <div class="legend-scale" id="mScale"></div>
+    <h3>Die günstigsten Kombinationen</h3>
+    <div class="table-wrap"><table id="mTop"></table></div>
+  </section>
+
+  <section class="card" id="oldGridCard">
+    <div class="section-head">
+      <h2>Preise nach Abflugtag und Ziel</h2>
+      <span class="muted small">€ pro Person · Klick auf ein Feld zeigt Details</span>
+    </div>
+    <div class="filters" id="gridFilters">
+      <div class="seg" id="fTrack"></div>
+      <label class="sel">Aufenthalt <select id="fStay"></select></label>
+      <div class="seg" id="fRec"></div>
+    </div>
+    <div class="chips" id="fDest"></div>
+    <div class="table-wrap"><table class="grid" id="grid"></table></div>
+    <div class="legend-scale" id="scale"></div>
+  </section>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>Preisverlauf</h2>
+      <span class="muted small">günstigster Preis pro Tag und Ziel, € pro Person</span>
+    </div>
+    <div class="filters">
+      <div class="seg" id="cTrack"></div>
+      <div class="seg" id="cRec"></div>
+    </div>
+    <div class="chart-box"><canvas id="chart" aria-label="Preisverlauf je Ziel"></canvas></div>
+    <details class="tableview"><summary>Als Tabelle anzeigen</summary><div id="chartTable"></div></details>
+  </section>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>Größte Preisänderungen seit der letzten Abfrage</h2>
+    </div>
+    <div id="movers"></div>
+  </section>
+
+  <section class="card">
+    <div class="section-head">
+      <h2>Ranglisten</h2>
+    </div>
+    <div class="filters">
+      <div class="seg" id="rTrack"></div>
+      <div class="seg" id="rList"></div>
+    </div>
+    <p class="muted small" id="rExplain"></p>
+    <div class="table-wrap"><table class="rank" id="rank"></table></div>
+  </section>
+
+  <section class="card" id="ccCard">
+    <div class="section-head">
+      <h2 id="ccTitle">Gegencheck (Aviasales-Cache)</h2>
+      <span class="muted small" id="ccHint">gecachte Preise anderer Nutzer, nicht live – nur zum Vergleich</span>
+    </div>
+    <div id="crosscheck"></div>
+  </section>
+
+  <footer class="card foot" id="foot"></footer>
+
+  <dialog id="detail"><div id="detailBody"></div><form method="dialog"><button class="btn ghost">Schließen</button></form></dialog>
+  <noscript>Bitte JavaScript aktivieren.</noscript>
+</body>
+</html>

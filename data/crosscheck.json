@@ -10,5 +10,17 @@
    }
   ],
   "source": "fluege.de"
+ },
+ "2026-12-25": {
+  "grid": [
+   {
+    "dep_date": "2027-09-01",
+    "dest": "HAN",
+    "own": 671.0,
+    "price_pp": null,
+    "ret_date": "2027-09-18"
+   }
+  ],
+  "source": "fluege.de"
  }
 }

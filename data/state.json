@@ -1,28 +1,29 @@
 {
  "day_calls": {
   "2026-12-24": 38,
-  "2026-12-25": 7
+  "2026-12-25": 7,
+  "2026-12-26": 7
  },
  "last_run": {
   "budget_note": "",
   "calls": 7,
   "combos": 90,
-  "date": "2026-12-25",
+  "date": "2026-12-26",
   "errors": [],
-  "finished": "2026-12-25T12:05:12+00:00",
+  "finished": "2026-12-26T11:36:41+00:00",
   "message": "",
   "mode": "live",
-  "offers": 2,
+  "offers": 3,
   "ok": 7,
   "planned": 7,
   "provider": "serpapi",
-  "started": "2026-12-25T12:05:04+00:00",
+  "started": "2026-12-26T11:36:16+00:00",
   "status": "ok"
  },
- "last_success": "2026-12-25T12:05:12+00:00",
- "last_success_date": "2026-12-25",
+ "last_success": "2026-12-26T11:36:41+00:00",
+ "last_success_date": "2026-12-26",
  "month_calls": {
-  "2026-12": 45
+  "2026-12": 52
  },
  "runs": [
   {
@@ -50,6 +51,15 @@
    "ok": 7,
    "planned": 7,
    "started": "2026-12-25T12:05:04+00:00",
+   "status": "ok"
+  },
+  {
+   "calls": 7,
+   "date": "2026-12-26",
+   "mode": "live",
+   "ok": 7,
+   "planned": 7,
+   "started": "2026-12-26T11:36:16+00:00",
    "status": "ok"
   }
  ]

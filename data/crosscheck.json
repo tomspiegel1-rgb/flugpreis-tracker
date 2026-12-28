@@ -46,5 +46,19 @@
    }
   ],
   "source": "fluege.de"
+ },
+ "2026-12-28": {
+  "grid": [
+   {
+    "airline": "CA",
+    "dep_date": "2027-09-10",
+    "dest": "HAN",
+    "link": "https://www.fluege.de/deeplink/fluege.de/?sFlightInput%5BpaxAdt%5D=1&sFlightInput%5BpaxChd%5D=0&sFlightInput%5BpaxInf%5D=0&sFlightInput%5BareaSearch%5D=TRUE&sFlightInput%5BcabinClass%5D=Y&sFlightInput%5BflightType%5D=RT&sFlightInput%5Bf0%5D%5BdepAirport%5D=FRA&sFlightInput%5Bf0%5D%5BarrAirport%5D=HAN&sFlightInput%5Bf0%5D%5Bdate%5D=10.09.2027&sFlightInput%5Bf0%5D%5BtimeRange%5D=0&sFlightInput%5Bf1%5D%5BdepAirport%5D=HAN&sFlightInput%5Bf1%5D%5BarrAirport%5D=FRA&sFlightInput%5Bf1%5D%5Bdate%5D=18.09.2027&sFlightInput%5Bf1%5D%5BtimeRange%5D=0&sFlightInput%5Bpreferred%5D=dfkjknepmicpeihihcgfjbilhiejabdf%7CvglAtS5VK4QfeX2icf2zbOrUVP63Z12M7r4Z8bkx1qzqWeCbEwrOieE2ys3ujj5lb73B-9z9YHgXS174oHLWYrRkTMmrDxqkZ3nHltXd6HpdXNRxIn0BhAmQTRWvvskgoZSxLjgNy2eN6Itk-LA9QeGDF--YCNQr7LzGFIltyXyGBH0CY4xtV1XkhFjYDxlI3_O-gXbj9-NzHg3Fp28rdvuTZplE1BzAQJsoAjTiSGTK31NI7fIL0TzSZj4foZT_gMr4qrB_kzNKAq4Y46ICZepPM_S2ZV8UmhTohh-c95jlWxB_80rl-YHI3ysdZYF8pPN-jKYT5zNtcKHSkQAMXChcLMkCoYlqdcUc1edbv35CDb56gI2Vwkw",
+    "own": 672.0,
+    "price_pp": 724.52,
+    "ret_date": "2027-09-18"
+   }
+  ],
+  "source": "fluege.de"
  }
 }

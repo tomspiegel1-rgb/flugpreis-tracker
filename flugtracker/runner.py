@@ -46,6 +46,9 @@ def should_skip(cfg: Config, today: date, state: dict, scheduled: bool, force: b
             return "too_early"
         if state.get("last_success_date") == today.isoformat():
             return "already_done"
+        # Nach Fehlern höchstens ein zweiter Versuch am Tag, sonst käme zu jedem Startversuch eine Mail
+        if sum(r.get("date") == today.isoformat() for r in state.get("runs", [])) >= 2:
+            return "already_tried"
     return None
 
 
@@ -161,7 +164,7 @@ def run(cfg: Config, *, force: bool = False, scheduled: bool = False, today: dat
     fatal = None
     grid_prices: dict[str, dict] = {}
     if cfg.grid_on:
-        plan = plan_grid(cfg, today, calls_used(cfg, state, today), store.grid()["jobs"])
+        plan = plan_grid(cfg, today, calls_used(cfg, state, today), store.grid()["jobs"], provider.quota(today))
         log.info("Raster: %d Abfragen (erlaubt %d, %d an anderen Tagen)", len(plan.jobs), plan.allowed_calls, plan.skipped)
         grid_prices, done, fatal = scan(provider, plan.jobs, cfg, errors)
         if done:

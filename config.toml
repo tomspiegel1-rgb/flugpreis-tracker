@@ -29,17 +29,23 @@ currency = "EUR"
 country = "de"
 language = "de"
 
-# Jede Kombination aus Hinflugtag (oben: departure_from … departure_to)
-# und Rückflugtag wird geprüft: 15 × 15 = 225 je Ziel.
+# Jede Kombination aus Hinflugtag (oben: departure_from … departure_to) und
+# Rückflugtag, deren Reisedauer zwischen stay_min und stay_max Tagen liegt.
+# 2 bis 3 Wochen = 98 Reisen.
 [grid]
 enabled = true
 return_from = "2027-09-16"
 return_to = "2027-09-30"
+stay_min = 14
+stay_max = 21
 destinations = ["HAN", "SGN", "DAD"]
-destinations_free = ["HAN", "SGN"]   # im Gratis-Modus
+# Im Gratis-Modus: "VN" = ganz Vietnam, je Datum zählt der günstigste Flughafen.
+# Das braucht 8 Abfragen am Tag (eine je Reisedauer) und passt genau ins Kontingent.
+# Zwei Ziele (z. B. ["HAN", "SGN"]) gehen auch, dann ist jede Reise nur alle 2 Tage dran.
+destinations_free = ["VN"]
 # Für so viele der günstigsten Kombinationen werden täglich die echten Flüge gesucht
 details_per_day = 4
-details_per_day_free = 1
+details_per_day_free = 0   # Kontingent geht komplett ins Raster
 details_max_age_days = 5
 parallel = 3
 # Vergleichspreis für diese Treffer: "fluege.de" (kostenlos) oder ""
@@ -59,7 +65,13 @@ stay_max = 42
 # Auch zwei getrennte One-Way-Tickets prüfen?
 check_one_way = true
 
+# Google-Kennung für ein ganzes Land und die Flughäfen für den Link
+[destinations.countries.VN]
+id = "/m/01crd5"
+airports = ["HAN", "SGN", "DAD", "CXR", "PQC"]
+
 [destinations.names]
+VN = "Vietnam"
 HAN = "Hanoi"
 SGN = "Ho-Chi-Minh-Stadt"
 LTH = "Ho-Chi-Minh (Long Thanh, neu)"
@@ -92,7 +104,7 @@ email_fallback = true
 
 [providers]
 # Hauptquelle:
-#   "serpapi" = GRATIS: 250 Suchen/Monat. Das ganze Raster ist etwa alle 5 Tage durch.
+#   "serpapi" = GRATIS: 250 Suchen/Monat. Jeden Tag alle Reisen, Ziel "ganz Vietnam".
 #   "toolzer" = Toolzer Hub, ca. 1,60 €/Monat (5 $ Einzahlung). Jeden Tag das ganze Raster.
 #   "serpent" = Serpent API, kann kein Raster (nur mit [grid] enabled = false).
 primary = "serpapi"
@@ -112,9 +124,10 @@ usd_per_1k_toolzer = 1.50
 # der Planer kürzt automatisch die unwichtigsten Gruppen.
 usd_per_1k_calls = 0.60
 # Gratis-Modus: Suchen pro Monat. Der Planer geht nie darüber.
-serpapi_free_searches = 245   # 5 Reserve für Tests von Hand (Gratis-Plan: 250)
-# So viele davon pro Tag (der allererste Lauf prüft einmal das ganze Raster)
-serpapi_calls_per_day = 7
+serpapi_free_searches = 250
+# Höchstens so viele davon pro Tag. Vor jedem Lauf fragt die App das echte Restkontingent ab
+# und verteilt es, falls es knapp wird, gleichmäßig bis zum Monatswechsel bei SerpApi.
+serpapi_calls_per_day = 8
 
 # ------------------------------------------------------------
 #  Abfrageplan. Jede Gruppe wird alle "every_days" Tage abgefragt,

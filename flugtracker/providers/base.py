@@ -1,6 +1,7 @@
 """Gemeinsame Basis für alle Datenquellen ("Provider")."""
 from __future__ import annotations
 
+import base64
 import urllib.parse
 from datetime import datetime
 
@@ -31,6 +32,10 @@ class Provider:
         """Optional: Preisraster {(Hinflug, Rückflug): Preis p. P. oder None} für einen GridJob."""
         raise ApiError(f"Die Datenquelle '{self.name}' kann kein Preisraster. "
                        "In config.toml primary = \"toolzer\" oder \"serpapi\" setzen.", status=403)
+
+    def quota(self, today) -> tuple[int, int] | None:
+        """Optional: (übrige Abfragen, Tage bis zum neuen Kontingent) laut Anbieter."""
+        return None
 
     def search(self, q: Query) -> list[FlightOption]:
         """Erste Suche. Bei Hin+Rück enthält price den Gesamtpreis pro Person."""
@@ -72,6 +77,33 @@ def layovers_from_segments(segments: list[Segment]) -> list[Layover]:
 def has_self_transfer_marker(texts) -> bool:
     joined = " ".join(str(t) for t in texts if t).lower()
     return any(m in joined for m in SELF_TRANSFER_MARKERS)
+
+
+def _pb(field: int, value) -> bytes:
+    """Ein Feld im Protobuf-Format (nur Zahlen < 128 und kurze Texte/Blöcke – mehr braucht der Link nicht)."""
+    def varint(n: int) -> bytes:
+        out = b""
+        while n > 127:
+            out, n = out + bytes([n & 127 | 128]), n >> 7
+        return out + bytes([n])
+    if isinstance(value, int):
+        return varint(field << 3) + varint(value)
+    value = value.encode() if isinstance(value, str) else value
+    return varint(field << 3 | 2) + varint(len(value)) + value
+
+
+def flights_link(cfg, dest: str, dep: str, ret: str) -> str:
+    """Google-Flüge-Suche für Hin+Rück mit festem Datum und Stopp-Filter. Bei Ländern stehen alle
+    Flughäfen drin, denn der einfache Text-Link ("Flights to Vietnam on …") verliert dort das Datum."""
+    home, away = [cfg.origin], cfg.country(dest).get("airports") or [dest]
+
+    def leg(day, a, b):
+        return _pb(3, _pb(2, day) + _pb(5, int(cfg.filters.get("max_stops", 1)))
+                   + b"".join(_pb(13, _pb(1, 1) + _pb(2, x)) for x in a)
+                   + b"".join(_pb(14, _pb(1, 1) + _pb(2, x)) for x in b))
+    msg = leg(dep, home, away) + leg(ret, away, home) + _pb(8, 1) + _pb(9, 1) + _pb(19, 1)
+    tfs = base64.urlsafe_b64encode(msg).decode().rstrip("=")
+    return f"https://www.google.com/travel/flights/search?tfs={tfs}&hl=de&curr=EUR"
 
 
 def google_flights_link(q: Query, currency: str = "EUR", lang: str = "de") -> str:

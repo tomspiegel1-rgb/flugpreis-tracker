@@ -2,15 +2,14 @@
 
 Fragt jeden Morgen um ca. 7 Uhr automatisch Flugpreise von Frankfurt nach Vietnam ab und zeigt den aktuellen Stand auf einem Dashboard, das du auch auf dem Handy öffnen kannst. Auf Wunsch kommt zusätzlich eine kurze Telegram-Nachricht.
 
-- **Jede Kombination:** Hinflug 1.–15.9.2027 × Rückflug 16.–30.9.2027 = **225 Kombinationen je Ziel**
-- **Ziele:** Hanoi (HAN), Ho-Chi-Minh-Stadt (SGN), Da Nang (DAD, nicht im Gratis-Modus)
-- **Raster:** günstigster Preis je Datumspaar mit höchstens 1 Stopp pro Richtung
-- **Detailsuche:** Für die günstigsten Kombinationen sucht die App täglich die echten Flüge (Airline, Zeiten, Umstieg, Anbieter) und vergleicht mit Fluege.de
+- **Jede Reise von 2 bis 3 Wochen:** Hinflug 1.–15.9.2027, Rückflug 16.–30.9.2027, 14 bis 21 Tage = **98 Reisen, jeden Tag alle**
+- **Ziel:** ganz Vietnam, je Datum zählt der günstigste Flughafen
+- **Preis:** günstigster Flug mit höchstens 1 Stopp pro Richtung. Airline, Zeiten und Zielflughafen zeigt der Link zu Google Flüge hinter jedem Preis
 - Preise immer **pro Person** und **für 2**
 
 | Datenquelle (`[providers] primary`) | Kosten | Raster |
 |---|---|---|
-| `serpapi` (voreingestellt) | 0 € | HAN + SGN, komplett etwa alle 5 Tage |
+| `serpapi` (voreingestellt) | 0 € | ganz Vietnam, komplett jeden Tag |
 | `toolzer` | ca. 1,60 €/Monat, 5 $ Einzahlung | HAN + SGN + DAD, komplett jeden Tag |
 
 Begründungen und Rechnung stehen in [DECISIONS.md](DECISIONS.md).
@@ -33,6 +32,7 @@ Alles steht in **[config.toml](config.toml)**, jede Zeile ist kommentiert. Die w
 | Automatisches Ende | `[general] end_date` |
 | Hinflugtage | `[trip] departure_from / departure_to` |
 | Rückflugtage | `[grid] return_from / return_to` |
+| Reisedauer | `[grid] stay_min / stay_max` |
 | Ziele | `[grid] destinations` bzw. `destinations_free` |
 | Datenquelle | `[providers] primary` |
 | Filter „Empfehlung“ | `[filters]` (Stopps, Stunden, eigener Transfer) |

@@ -133,6 +133,9 @@ class RunTest(unittest.TestCase):
         self.assertEqual(runner.should_skip(c, date(2027, 1, 1), st, True, False, 6), "too_early")
         self.assertEqual(runner.should_skip(c, date(2027, 1, 1), {"last_success_date": "2027-01-01"}, True, False, 8),
                          "already_done")
+        failed = [{"date": "2027-01-01", "status": "failed"}]
+        self.assertIsNone(runner.should_skip(c, date(2027, 1, 1), {"runs": failed}, True, False, 8))
+        self.assertEqual(runner.should_skip(c, date(2027, 1, 1), {"runs": failed * 2}, True, False, 8), "already_tried")
         self.assertIsNone(runner.should_skip(cfg(general={"paused": True}), date(2027, 1, 1), st, True, True, 6))
         # manueller Start (nicht per Zeitplan) ignoriert Uhrzeit und "schon gelaufen"
         self.assertIsNone(runner.should_skip(c, date(2027, 1, 1), {"last_success_date": "2027-01-01"}, False, False, 3))

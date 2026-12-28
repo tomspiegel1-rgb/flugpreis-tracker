@@ -2,6 +2,16 @@
 
 Alles, was ich ohne Rückfrage entschieden habe, mit Begründung. Stand: 20.12.2026.
 
+## 0a. Änderung 28.12.2026: jeden Tag alle Reisen von 2 bis 3 Wochen (ersetzt den Gratis-Teil von Abschnitt 0)
+**Wunsch:** alle sinnvollen Kombinationen von 2 bis 3 Wochen, jeden Tag, mit allen Preisen in der Mail. Die alte Mail zeigte nur die 10 günstigsten, und die hatten oft denselben Preis.
+
+- **Umfang:** Hinflug 1.–15.9., Rückflug 16.–30.9., Dauer 14 bis 21 Tage = 98 Reisen.
+- **Abfrage:** SerpApi-Kalender mit fester Reisedauer (`round_trip_days`): 1 Abfrage = 1 Dauer × alle Hinflugtage, also 8 Abfragen am Tag. 8 × 31 = 248 von 250 gratis.
+- **Ziel „ganz Vietnam“** (Google-Kennung `/m/01crd5`, am 28.12. getestet). Hanoi und Ho-Chi-Minh-Stadt einzeln bräuchten 16 Abfragen am Tag, dann wäre jede Reise nur alle 2 Tage dran. Mehrere Flughäfen mit Komma nimmt der Kalender nicht an.
+- **Keine Detailsuche mehr** (Airline, Fluege.de-Vergleich), das Kontingent ist voll verplant. Dafür führt jeder Preis zu Google Flüge mit allen Vietnam-Flughäfen, festem Datum und Stopp-Filter.
+- **Kontingent:** Vor jedem Lauf wird der echte Kontostand gelesen (kostenlos). Wird es knapp, verteilt der Planer den Rest bis zum Erneuerungstag. Dann ist ein Teil der Preise einen Tag alt und mit * markiert.
+- **Zeitplan:** GitHub startete die Läufe Ende Dezember 6 bis 9 Stunden zu spät. Deshalb gibt es stündliche Startversuche ab dem Vorabend, der erste nach 7 Uhr fragt ab. Nach Fehlern höchstens 2 Versuche am Tag.
+
 ## 0. Änderung 24.12.2026: Preisraster statt Stichproben (gilt vor allem, was unten steht)
 **Auftrag präzisiert:** jede Kombination aus Hinflug 1.–15.9. und Rückflug 16.–30.9., jeden Tag. Das sind 15 × 15 = **225 je Ziel**. Der frühere Plan (Spur A/B, Abschnitte 4, 6) bleibt im Code, ist aber abgeschaltet (`[grid] enabled = true`). Damit entfallen Spur B (35–42 Tage) und Gabelflüge.
 

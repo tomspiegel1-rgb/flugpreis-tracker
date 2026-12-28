@@ -2,7 +2,8 @@
 
 Eine Abfrage liefert viele Datumspaare auf einmal. Zuschnitt je nach Datenquelle:
   "7x7"  7 Hinflug- × 7 Rückflugtage (Toolzer Hub)  → 15×15 = 9 Abfragen je Ziel
-  "row"  1 Hinflugtag × alle Rückflugtage (SerpApi) → 15×15 = 15 Abfragen je Ziel
+  "stay" 1 Reisedauer × alle Hinflugtage (SerpApi)  → 14 bis 21 Tage = 8 Abfragen je Ziel
+  "row"  1 Hinflugtag × alle Rückflugtage (SerpApi, ohne Einschränkung der Reisedauer) → 15 je Ziel
 """
 from __future__ import annotations
 
@@ -16,6 +17,7 @@ from datetime import date, timedelta
 from .config import Config
 from .http import ApiError
 from .models import Query
+from .providers.base import flights_link
 
 log = logging.getLogger("flugtracker")
 FATAL_STATUS = {401, 402, 403}
@@ -26,17 +28,23 @@ class GridJob:
     dest: str
     deps: tuple[date, ...]
     rets: tuple[date, ...]
+    stays: tuple[int, ...] = ()   # leer = jede Reisedauer
 
     @property
     def key(self) -> str:
+        if len(self.stays) == 1:
+            return f"{self.dest}|{self.stays[0]} Tage"
         return f"{self.dest}|{self.deps[0]}|{self.deps[-1]}|{self.rets[0]}|{self.rets[-1]}"
 
     def pairs(self) -> list[tuple[date, date]]:
-        return [(d, r) for d in self.deps for r in self.rets if r > d]
+        return [(d, r) for d in self.deps for r in self.rets
+                if r > d and (not self.stays or (r - d).days in self.stays)]
 
 
 def style(cfg: Config) -> str:
-    return "row" if cfg.free_plan else "7x7"
+    if not cfg.free_plan:
+        return "7x7"
+    return "stay" if 0 < len(cfg.stays) <= len(cfg.departure_days()) else "row"
 
 
 def _windows(days: list[date], size: int) -> list[tuple[date, ...]]:
@@ -49,14 +57,18 @@ def _windows(days: list[date], size: int) -> list[tuple[date, ...]]:
 
 def all_jobs(cfg: Config) -> list[GridJob]:
     deps, rets = cfg.departure_days(), cfg.return_days()
+    if style(cfg) == "stay":
+        jobs = [GridJob(dest, tuple(deps), tuple(rets), (n,)) for n in cfg.stays for dest in cfg.grid_dests]
+        return [j for j in jobs if j.pairs()]
     dep_parts = _windows(deps, 7) if style(cfg) == "7x7" else [(d,) for d in deps]
     ret_parts = _windows(rets, 7) if style(cfg) == "7x7" else [tuple(rets)]
-    return [GridJob(dest, d, r) for d in dep_parts for r in ret_parts for dest in cfg.grid_dests]
+    jobs = [GridJob(dest, d, r, cfg.stays) for d in dep_parts for r in ret_parts for dest in cfg.grid_dests]
+    return [j for j in jobs if j.pairs()]
 
 
 def all_pairs(cfg: Config) -> list[tuple[str, date, date]]:
     return [(dest, d, r) for dest in cfg.grid_dests for d in cfg.departure_days()
-            for r in cfg.return_days() if r > d]
+            for r in cfg.return_days() if r > d and (not cfg.stays or (r - d).days in cfg.stays)]
 
 
 def detail_count(cfg: Config) -> int:
@@ -89,15 +101,21 @@ def calls_used(cfg: Config, state: dict, day: date) -> int:
     return sum(n for d, n in state.get("day_calls", {}).items() if d >= since)
 
 
-def plan_grid(cfg: Config, day: date, used: int, checked: dict[str, str]) -> GridPlan:
-    """Was heute dran ist – die am längsten nicht geprüften Teile zuerst, nie über das Kontingent."""
+def plan_grid(cfg: Config, day: date, used: int, checked: dict[str, str],
+              quota: tuple[int, int] | None = None) -> GridPlan:
+    """Was heute dran ist – die am längsten nicht geprüften Teile zuerst, nie über das Kontingent.
+    quota = (echte Restabfragen, Tage bis zum neuen Kontingent) laut Anbieter, sonst zählt die eigene Statistik."""
     from .planner import monthly_call_cap
     days_left = calendar.monthrange(day.year, day.month)[1] - day.day + 1
     left = max(0, monthly_call_cap(cfg) - used)
+    if quota:
+        left = max(0, quota[0])
     jobs = sorted(all_jobs(cfg), key=lambda j: checked.get(j.key, ""))
     if cfg.free_plan:
         # Beim allerersten Lauf einmal alles, danach gleichmäßig
         allowed = min(left, free_per_day(cfg) if checked else len(jobs) + detail_calls(cfg))
+        if quota and checked:
+            allowed = min(allowed, math.ceil(left / max(1, quota[1])))  # lieber täglich 7 von 8 als am Ende gar nichts
     else:
         allowed = left // days_left
     chosen = jobs[:max(0, allowed - detail_calls(cfg))]
@@ -105,6 +123,8 @@ def plan_grid(cfg: Config, day: date, used: int, checked: dict[str, str]) -> Gri
     reason = ""
     if skipped and not cfg.free_plan:
         reason = f"Budget: {skipped} von {len(jobs)} Rasterabfragen heute ausgelassen."
+    if not chosen:
+        reason = "Das Gratis-Kontingent ist aufgebraucht, neue Preise gibt es wieder nach dem Monatswechsel bei SerpApi."
     return GridPlan(chosen, skipped, allowed, reason)
 
 
@@ -171,8 +191,9 @@ def budget_rows(cfg: Config) -> list[dict]:
         rows.append({"name": f"Raster {dest}: {n} Abfragen", "priority": 1, "combos": combos,
                      "every_days": every, "per_day": n / every, "per_month": n / every * DAYS_PER_MONTH})
     d = detail_calls(cfg)
-    rows.append({"name": "Detailsuche für die günstigsten Kombinationen", "priority": 0, "combos": detail_count(cfg),
-                 "every_days": 1, "per_day": d, "per_month": d * DAYS_PER_MONTH})
+    if d:
+        rows.append({"name": "Detailsuche für die günstigsten Kombinationen", "priority": 0, "combos": detail_count(cfg),
+                     "every_days": 1, "per_day": d, "per_month": d * DAYS_PER_MONTH})
     return rows
 
 
@@ -193,7 +214,7 @@ def grid_view(store, cfg: Config, today: date) -> dict:
         age = (today - date.fromisoformat(c["d"])).days
         fresh += age == 0
         cells.setdefault(dest, {})[f"{d}|{r}"] = {"p": c["p"], "age": age, "prev": c.get("pp"),
-                                                  "prev_date": c.get("pd"), "low": c.get("low"), "low_date": c.get("ld")}
+                                                  "prev_date": c.get("pd"), "low": c.get("low"), "low_date": c.get("ld"), "link": flights_link(cfg, dest, d, r)}
         if c["p"]:
             best_list.append({"key": cell_key(dest, d, r), "dest": dest, "dep_date": d, "ret_date": r,
                               "stay": (date.fromisoformat(r) - date.fromisoformat(d)).days,
@@ -201,7 +222,7 @@ def grid_view(store, cfg: Config, today: date) -> dict:
     best_list.sort(key=lambda x: (x["price_pp"], x["dep_date"], x["ret_date"]))
     return {"cells": cells, "deps": [d.isoformat() for d in cfg.departure_days()],
             "rets": [r.isoformat() for r in cfg.return_days()], "dests": cfg.grid_dests,
-            "total": len(wanted), "checked": sum(len(v) for v in cells.values()), "fresh": fresh,
+            "stays": list(cfg.stays), "total": len(wanted), "checked": sum(len(v) for v in cells.values()), "fresh": fresh,
             "top": best_list[:15]}
 
 
@@ -234,12 +255,12 @@ def grid_alerts(cfg: Config, gv: dict) -> list[str]:
     cheap = [t for t in gv["top"] if t["price_pp"] < threshold and t["age_days"] == 0]
     if cheap:
         t = cheap[0]
-        msgs.append(f"{cfg.origin}–{t['dest']} {short(t['dep_date'])}–{short(t['ret_date'])}: {t['price_pp']:.0f} € p. P. "
+        msgs.append(f"{cfg.origin}–{cfg.dest_names.get(t['dest'], t['dest'])} {short(t['dep_date'])}–{short(t['ret_date'])}: {t['price_pp']:.0f} € p. P. "
                     f"liegt unter deiner Schwelle von {threshold:.0f} €!")
     fallen = [m for m in grid_movers(gv, 0) if m["pct"] <= -drop]
     if fallen:
         m = fallen[0]
-        msgs.append(f"{len(fallen)} Kombination(en) um mehr als {drop:.0f} % gefallen. Am stärksten: {m['route']} "
+        msgs.append(f"{len(fallen)} Kombination(en) um mehr als {drop:.0f} % gefallen. Am stärksten: "
                     f"{short(m['dep_date'])}–{short(m['ret_date'])} {m['before']:.0f} € → {m['now']:.0f} € ({m['pct']:.0f} %)")
     return msgs
 

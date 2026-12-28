@@ -179,8 +179,10 @@ class MockProvider(SerpentProvider):
             raise ApiError("Mock: simulierter Ausfall", status=503, retryable=True)
         with self._lock:
             self.calls += 1
-        return {(d, r): float(round(0.96 * route_base(
-            [("FRA", job.dest, d.isoformat()), (job.dest, "FRA", r.isoformat())], self.run_date)))
+        # Ganzes Land: der günstigste Flughafen zählt
+        airports = self.cfg.country(job.dest).get("airports") or [job.dest]
+        return {(d, r): float(round(0.96 * min(route_base(
+            [("FRA", a, d.isoformat()), (a, "FRA", r.isoformat())], self.run_date) for a in airports)))
             for d, r in job.pairs()}
 
     def _legs(self, p: dict) -> list[tuple[str, str, str]]:

@@ -21,9 +21,12 @@ from flugtracker.storage import Store
 from helpers import ROOT
 
 
-def conf(primary):
+def conf(primary, all_stays=None):
+    """Echte Einstellungen; toolzer standardmäßig ohne Grenze für die Reisedauer (volles 15×15-Raster)."""
     c = load_config(ROOT / "config.toml")
     c.raw["providers"]["primary"] = primary
+    if all_stays if all_stays is not None else primary == "toolzer":
+        del c.raw["grid"]["stay_min"], c.raw["grid"]["stay_max"]
     return c
 
 
@@ -32,9 +35,19 @@ class CoverageTest(unittest.TestCase):
         want = {(date(2027, 9, a), date(2027, 9, b)) for a in range(1, 16) for b in range(16, 31)}
         self.assertEqual(len(want), 225)
         for primary, per_dest in (("toolzer", 9), ("serpapi", 15)):
-            c = conf(primary)
+            c = conf(primary, all_stays=True)
             jobs = all_jobs(c)
             self.assertEqual(len(jobs), per_dest * len(c.grid_dests))
+            for dest in c.grid_dests:
+                self.assertEqual({p for j in jobs if j.dest == dest for p in j.pairs()}, want)
+
+    def test_every_two_to_three_week_trip(self):
+        want = {(date(2027, 9, a), date(2027, 9, b)) for a in range(1, 16) for b in range(16, 31) if 14 <= b - a <= 21}
+        self.assertEqual(len(want), 98)
+        for primary, n in (("serpapi", 8), ("toolzer", 24)):
+            c = conf(primary, all_stays=False)
+            jobs = all_jobs(c)
+            self.assertEqual(len(jobs), n)
             for dest in c.grid_dests:
                 self.assertEqual({p for j in jobs if j.dest == dest for p in j.pairs()}, want)
 
@@ -89,12 +102,17 @@ class ParserTest(unittest.TestCase):
 
         def fake(url, params, **kw):
             seen.append(params)
-            return {"prices": [{"outbound_date": "2027-09-01", "return_date": "2027-09-16", "price": 671}]}
+            if "account" in url:
+                return {"total_searches_left": 187, "plan_renewal_date": "2027-01-24"}
+            return {"prices": [{"outbound_date": "2027-09-02", "return_date": "2027-09-16", "price": 671}]}
         with mock.patch.object(serpapi, "request_json", fake):
             got = p.grid(all_jobs(c)[0])
-        self.assertEqual(got, {(date(2027, 9, 1), date(2027, 9, 16)): 671})
-        self.assertEqual((seen[0]["date_range_start"], seen[0]["date_range_end"], seen[0]["stops"]),
-                         ("2027-09-01", "2027-09-30", 2))
+            self.assertEqual(p.quota(date(2026, 12, 28)), (187, 27))
+        self.assertEqual(got, {(date(2027, 9, 2), date(2027, 9, 16)): 671})
+        self.assertEqual({k: seen[0].get(k) for k in ("arrival_id", "round_trip_days", "date_range_start",
+                                                      "date_range_end", "stops", "fixed_outbound_date")},
+                         {"arrival_id": "/m/01crd5", "round_trip_days": 14, "date_range_start": "2027-09-01",
+                          "date_range_end": "2027-09-15", "stops": 2, "fixed_outbound_date": None})
 
     def test_fluege_de(self):
         it = {"price": {"currency_code": "EUR", "total_decimal": "765.10"}, "booking_url": "https://www.fluege.de/x",
@@ -142,11 +160,40 @@ class RunTest(unittest.TestCase):
             self.assertEqual(info["status"], "ok")
             used[i] = info["calls"]
             g = build_view(self.store, c, day)["grid"]
-            self.assertEqual(g["checked"], 450)
-            self.assertLessEqual(max(x["age"] for cells in g["cells"].values() for x in cells.values()), 5)
+            self.assertEqual((g["checked"], g["fresh"]), (98, 98))
         # egal an welchem Tag der Abrechnungsmonat des Anbieters beginnt
         for start in used:
             self.assertLessEqual(sum(used.get(start + k, 0) for k in range(31)), 250, start)
+
+    def test_scarce_quota_is_spread_until_renewal(self):
+        """179 Abfragen für 26 Tage: jeden Tag neue Preise, nie mehr als einen Tag alt, nie überzogen."""
+        c, left = conf("serpapi"), 179
+        checked = {j.key: "2026-12-28" for j in all_jobs(c)}
+        for i in range(26):
+            day = date(2026, 12, 29) + timedelta(days=i)
+            jobs = plan_grid(c, day, 0, checked, (left, 26 - i)).jobs
+            self.assertGreaterEqual(len(jobs), 4)
+            left -= len(jobs)
+            checked.update({j.key: day.isoformat() for j in jobs})
+            if i < 25:
+                self.assertGreaterEqual(min(checked.values()), (day - timedelta(days=1)).isoformat())
+        self.assertGreaterEqual(left, 0)
+        self.assertEqual(len(plan_grid(c, date(2027, 1, 24), 240, checked, (250, 31)).jobs), 8)
+        self.assertIn("aufgebraucht", plan_grid(c, date(2027, 1, 23), 0, checked, (0, 1)).reason)
+
+    def test_mail_lists_every_trip_with_price_and_link(self):
+        c = conf("serpapi")
+        for d in (1, 2):
+            self.go(c, date(2027, 1, d))
+        view = build_view(self.store, c, date(2027, 1, 2))
+        subject, text, _ = compose(c, view, {"status": "ok"}, table=True)
+        cells = view["grid"]["cells"]["VN"]
+        self.assertEqual(text.count("google.com/travel/flights"), 98)
+        for x in cells.values():
+            self.assertIn(f">{x['p']:.0f}</a>", text)
+        self.assertIn("98 von 98 heute geprüft", text)
+        self.assertIn(f"ab {min(x['p'] for x in cells.values()):.0f}", subject.replace(".", ""))
+        self.assertLess(len(text), 60000)  # GitHub erlaubt 65.536 Zeichen
 
     def test_free_manual_reruns_stay_in_quota(self):
         c = conf("serpapi")

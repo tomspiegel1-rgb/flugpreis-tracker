@@ -173,7 +173,7 @@ def budget_report(cfg: Config, price_multiplier: float = 1.0) -> dict:
         "cap_calls_month": (int(float(cfg.budget.get("monthly_eur", 5)) / usd_to_eur / per_call)
                             if per_call else monthly_call_cap(cfg)),
         "free": cfg.free_plan,
-        "all_combos": sum(r["combos"] for r in rows[:-1]) if cfg.grid_on else len(all_queries(cfg)),
+        "all_combos": sum(r["combos"] for r in rows if r["priority"]) if cfg.grid_on else len(all_queries(cfg)),
     }
 
 

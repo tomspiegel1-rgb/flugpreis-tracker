@@ -48,7 +48,7 @@ def latest_pool(store: Store, cfg: Config, today: date) -> tuple[list[Offer], di
             c = cells.get(o.dest, {}).get(f"{o.dep_date}|{o.ret_date}")
             return bool(c and ages[o.query_key] and c["d"] > latest[o.query_key][0].isoformat()
                         and (c["p"] is None or c["p"] > o.price_pp + 5))
-        return [o for o in pool if not outdated(o)], ages
+        return [o for o in pool if o.dest in cfg.grid_dests and not outdated(o)], ages
     if cfg.track("B").get("check_one_way", True):
         for c in combine_one_ways(outs, backs, cfg, "B"):
             ages[c.query_key] = 0
@@ -77,6 +77,12 @@ def daily_entry(pool: list[Offer], cfg: Config) -> dict:
             "dests": dests,
         }
     return entry
+
+
+def day_best(entry: dict, cfg: Config) -> float | None:
+    """Bestpreis eines Tages. Mit Raster zählt der günstigste Rasterpreis, nicht nur das Detailangebot."""
+    prices = [d["rec"] for d in entry.get("dests", {}).values() if d.get("rec")] if cfg.grid_on else []
+    return min(prices) if prices else entry.get("rec")
 
 
 def movers(store: Store, pool: list[Offer], today: date, limit: int = 12) -> list[dict]:
@@ -138,7 +144,10 @@ def build_view(store: Store, cfg: Config, today: date, record_daily: bool = Fals
         entry = daily_entry(pool, cfg)
         if gv:
             a = entry.setdefault("A", {"rec": None, "any": None, "rec_route": ""})
-            a["dests"] = {d: {"rec": p, "any": p} for d, p in dest_minimum(gv).items()}
+            mins = dest_minimum(gv)
+            a["dests"] = {d: {"rec": p, "any": p} for d, p in mins.items()}
+            if mins:
+                a["rec"] = a["any"] = min(mins.values())
         store.save_daily(today, entry)
     daily = store.daily()
     yesterday = (today - timedelta(days=1)).isoformat()
@@ -146,8 +155,8 @@ def build_view(store: Store, cfg: Config, today: date, record_daily: bool = Fals
     for track in cfg.track_names:
         offers = [o for o in pool if o.track == track]
         b_rec, b_any = best(offers, True), best(offers)
-        hist = [(d, v[track]["rec"]) for d, v in sorted(daily.items())
-                if track in v and v[track].get("rec") is not None and d <= today.isoformat()]
+        hist = [(d, p) for d, v in sorted(daily.items())
+                if d <= today.isoformat() and (p := day_best(v.get(track) or {}, cfg)) is not None]
         preferred = None
         if track == "A" and not cfg.grid_on:
             pref = int(cfg.track("A").get("stay_preferred", 17))
@@ -158,7 +167,7 @@ def build_view(store: Store, cfg: Config, today: date, record_daily: bool = Fals
             "best_rec": offer_json(b_rec, cfg, ages.get(b_rec.query_key)) if b_rec else None,
             "best_any": offer_json(b_any, cfg, ages.get(b_any.query_key)) if b_any else None,
             "best_preferred": offer_json(preferred, cfg) if preferred else None,
-            "yesterday_rec": daily.get(yesterday, {}).get(track, {}).get("rec"),
+            "yesterday_rec": day_best(daily.get(yesterday, {}).get(track) or {}, cfg),
             "low_rec": min([p for _, p in hist] or [None]) if hist else None,
             "low_rec_date": min(hist, key=lambda x: x[1])[0] if hist else None,
             "prev_low_rec": min(prev) if prev else None,

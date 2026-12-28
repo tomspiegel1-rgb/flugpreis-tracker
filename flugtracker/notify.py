@@ -6,6 +6,7 @@ import html
 import logging
 import os
 import smtplib
+from datetime import date, timedelta
 from email.message import EmailMessage
 
 from .config import Config, secret
@@ -14,6 +15,7 @@ from .http import request_json, ssl_context
 from .scoring import fmt_hours
 
 log = logging.getLogger(__name__)
+WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 
 
 def eur(x: float | None) -> str:
@@ -39,7 +41,37 @@ def offer_line(o: dict) -> str:
     return " · ".join(parts)
 
 
-def compose(cfg: Config, view: dict, run_info: dict, top: int = 5) -> tuple[str, str, bool]:
+def trend(now: float, before: float | None) -> str:
+    diff = now - before if before else 0
+    return "" if abs(diff) < 1 else f"{'▼' if diff < 0 else '▲'}{abs(diff):.0f}"
+
+
+def trip_table(g: dict, dest: str) -> str:
+    """Alle Reisen eines Ziels: Zeile = Hinflugtag, Spalte = Reisedauer. Bewusst eine einzige Zeile Text,
+    weil GitHub und die Mail jeden Zeilenumbruch als Leerzeile zeigen würden."""
+    cells = g["cells"].get(dest, {})
+    lowest = min((c["p"] for c in cells.values() if c["p"]), default=None)
+    out = ["<table><tr><th>Hinflug</th>" + "".join(f"<th>{n} Tage</th>" for n in g["stays"]) + "</tr>"]
+    for dep in g["deps"]:
+        d = date.fromisoformat(dep)
+        out.append(f"<tr><td><b>{WEEKDAYS[d.weekday()]} {ddmm(dep)}</b></td>")
+        for n in g["stays"]:
+            ret = (d + timedelta(days=n)).isoformat()
+            c = cells.get(f"{dep}|{ret}")
+            if ret not in g["rets"]:
+                out.append("<td></td>")
+            elif not c or not c["p"]:
+                out.append(f"<td>–<br><sub>{ddmm(ret)}</sub></td>")
+            else:
+                price = f'<a href="{html.escape(c["link"])}">{c["p"]:.0f}</a>'
+                price = f"🟢 <b>{price}</b>" if c["p"] == lowest else price
+                note = " ".join(x for x in (ddmm(ret) + ("*" if c["age"] else ""), trend(c["p"], c["prev"])) if x)
+                out.append(f"<td>{price}<br><sub>{note}</sub></td>")
+        out.append("</tr>")
+    return "".join(out) + "</table>"
+
+
+def compose(cfg: Config, view: dict, run_info: dict, table: bool = False) -> tuple[str, str, bool]:
     """(Betreff, Text in einfachem HTML, ist_alarm)."""
     url = cfg.general.get("dashboard_url", "")
     n = view.get("travelers", 2)
@@ -51,16 +83,32 @@ def compose(cfg: Config, view: dict, run_info: dict, top: int = 5) -> tuple[str,
         lines += [f"• {html.escape(a)}" for a in alerts]
     g = view.get("grid")
     if g and g["top"]:
-        lines += ["", " · ".join(f"{html.escape(cfg.dest_names.get(d, d))} ab <b>{eur(p)}</b>"
-                                 for d, p in sorted(dest_minimum(g).items(), key=lambda x: x[1]))]
-        lines += ["", f"<b>Günstigste Kombinationen</b> ({g['fresh']} von {g['total']} heute geprüft, max. 1 Stopp)"]
-        for t in g["top"][:top]:
-            diff = t["price_pp"] - t["prev"] if t.get("prev") else 0
-            trend = "" if abs(diff) < 1 else f" {'▼' if diff < 0 else '▲'}{abs(diff):.0f}"
-            lines.append(f"• <b>{eur(t['price_pp'])}</b> {t['dest']} {ddmm(t['dep_date'])}–{ddmm(t['ret_date'])} "
-                         f"({t['stay']} Tage){trend}")
+        for d, p in sorted(dest_minimum(g).items(), key=lambda x: x[1]):
+            all_p = [c["p"] for c in g["cells"][d].values() if c["p"]]
+            lines += ["", f"{html.escape(cfg.dest_names.get(d, d))} ab <b>{eur(p)}</b> p. P. ({eur(p * n)} für {n}), "
+                          f"teuerste Reise {eur(max(all_p))}"]
+        checked = f"{g['fresh']} von {g['total']} heute geprüft"
+        if table and g["stays"]:
+            stay = f"{g['stays'][0]} bis {g['stays'][-1]} Tage"
+            lines += ["", f"<b>Alle {g['total'] // len(g['dests'])} Reisen mit {stay}n</b> ({checked})",
+                      "Preise in € pro Person, höchstens 1 Stopp je Richtung. Darunter steht der Rückflugtag und die "
+                      "Änderung zur letzten Prüfung (▼ billiger, ▲ teurer). 🟢 = günstigster Preis. "
+                      "Ein Klick auf den Preis zeigt die Flüge dazu."]
+            for dest in g["dests"]:
+                if len(g["dests"]) > 1:
+                    lines += ["", f"<b>{html.escape(cfg.dest_names.get(dest, dest))}</b>"]
+                lines += ["", trip_table(g, dest)]
+            if g["fresh"] < g["checked"]:
+                lines += ["", "* Preis von einem früheren Tag, heute nicht neu geprüft."]
+        else:
+            lines += ["", f"<b>Günstigste Reisen</b> ({checked}, max. 1 Stopp)"]
+            for t in g["top"][:5]:
+                lines.append(f"• <b>{eur(t['price_pp'])}</b> {ddmm(t['dep_date'])}–{ddmm(t['ret_date'])} "
+                             f"({t['stay']} Tage) {trend(t['price_pp'], t.get('prev'))}".rstrip())
     for track, info in view["tracks"].items():
         b = info.get("best_rec")
+        if g and not b:
+            continue
         lines.append("")
         lines.append(f"<b>{html.escape(info['label'])}</b>")
         if not b:
@@ -70,15 +118,15 @@ def compose(cfg: Config, view: dict, run_info: dict, top: int = 5) -> tuple[str,
         lines.append(f"{html.escape(b['route'])} · {ddmm(b['dep_date'])}–{ddmm(b['ret_date'])} ({b['stay']} Tage)")
         lines.append(html.escape(offer_line(b)))
         y = info.get("yesterday_rec")
-        trend = []
+        notes = []
         if y:
             diff = b["price_pp"] - y
-            trend.append("unverändert ggü. gestern" if abs(diff) < 1 else
+            notes.append("unverändert ggü. gestern" if abs(diff) < 1 else
                          f"{'▼' if diff < 0 else '▲'} {eur(abs(diff))} ggü. gestern")
         if info.get("low_rec"):
-            trend.append(f"Tiefstwert bisher {eur(info['low_rec'])}")
-        if trend:
-            lines.append(" · ".join(trend))
+            notes.append(f"Tiefstwert bisher {eur(info['low_rec'])}")
+        if notes:
+            lines.append(" · ".join(notes))
         if b.get("booking_link"):
             lines.append(f'<a href="{html.escape(b["booking_link"])}">Zum Angebot</a>')
     if run_info.get("status") not in ("ok", None):
@@ -89,8 +137,9 @@ def compose(cfg: Config, view: dict, run_info: dict, top: int = 5) -> tuple[str,
         lines.append("")
         lines.append(f'<a href="{html.escape(url)}">📊 Dashboard öffnen</a>')
     best_a = (view["tracks"].get("A") or {}).get("best_rec")
+    lowest = g["top"][0]["price_pp"] if g and g["top"] else best_a and best_a["price_pp"]
     subject = ("🚨 Preisalarm: " if alerts else "Flugpreise: ") + (
-        f"FRA–Vietnam ab {eur(best_a['price_pp'])} p. P." if best_a else "FRA–Vietnam")
+        f"FRA–Vietnam ab {eur(lowest)} p. P." if lowest else "FRA–Vietnam")
     return subject, "\n".join(lines), bool(alerts)
 
 
@@ -150,7 +199,7 @@ def send_github_mail(subject: str, html_text: str, is_alert: bool) -> str:
     api = f"{os.environ.get('GITHUB_API_URL', 'https://api.github.com')}/repos/{repo}/issues"
     headers = {"Authorization": f"Bearer {secret('GITHUB_TOKEN')}", "Accept": "application/vnd.github+json",
                "X-GitHub-Api-Version": "2022-11-28"}
-    body = html_text.replace("\n", "<br>\n") + f"\n\n<sub>Bericht für @{repo.split('/')[0]}</sub>"
+    body = html_text + f"\n\n<sub>Bericht für @{repo.split('/')[0]}</sub>"
 
     def post(url: str, data: dict) -> dict:
         # nur ein Versuch, sonst käme die Mail im Zweifel doppelt
@@ -167,6 +216,7 @@ def send_github_mail(subject: str, html_text: str, is_alert: bool) -> str:
 
 def send_daily(cfg: Config, view: dict, run_info: dict) -> str:
     subject, text, is_alert = compose(cfg, view, run_info)
+    mail = compose(cfg, view, run_info, table=True)[1]
     a = cfg.alerts
     if run_info.get("mode") == "mock":
         log.info("Mock-Modus: keine Nachricht verschickt.\n%s", text)
@@ -174,7 +224,7 @@ def send_daily(cfg: Config, view: dict, run_info: dict) -> str:
     sent = []
     if github_ready() and a.get("github_mail", True):
         try:
-            send_github_mail(subject, compose(cfg, view, run_info, top=10)[1], is_alert)
+            send_github_mail(subject, mail, is_alert)
             sent.append("github-mail")
         except Exception as e:  # die anderen Wege trotzdem versuchen
             log.warning("Mail über GitHub fehlgeschlagen: %s", e)
@@ -182,6 +232,6 @@ def send_daily(cfg: Config, view: dict, run_info: dict) -> str:
         send_telegram(text)
         sent.append("telegram")
     if not sent and email_ready() and a.get("email_fallback", True):
-        send_email(subject, text)
+        send_email(subject, mail)
         sent.append("email")
     return ", ".join(sent) or "keine Benachrichtigung eingerichtet"

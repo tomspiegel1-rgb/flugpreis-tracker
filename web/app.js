@@ -12,8 +12,8 @@
   const NAMES = M.dest_names || {};
   const GRID = D.grid || null;
   // Feste Farbe je Ziel (Farbe folgt dem Ziel, nie dem Rang)
-  const SERIES = { HAN: "#338ced", SGN: "#e76624", DAD: "#00a888", CXR: "#d28e05", PQC: "#e24d8b", LTH: "#0aac23", Gabelflug: "#9887ef", "2× One-Way": "#eb6263" };
-  const DEST_ORDER = ["HAN", "SGN", "LTH", "DAD", "CXR", "PQC"];
+  const SERIES = { VN: "#338ced", HAN: "#d28e05", SGN: "#e76624", DAD: "#00a888", CXR: "#b0b0b0", PQC: "#e24d8b", LTH: "#0aac23", Gabelflug: "#9887ef", "2× One-Way": "#eb6263" };
+  const DEST_ORDER = ["VN", "HAN", "SGN", "LTH", "DAD", "CXR", "PQC"];
 
   const fmtEur = (x, digits = 0) => (x == null ? "–" : new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR", maximumFractionDigits: digits, minimumFractionDigits: digits }).format(x));
   const WD = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
@@ -78,7 +78,25 @@
     else if (o.note) t.push(`<span class="info-tag">${esc(o.note)}</span>`);
     return t.join(" ");
   }
+  function renderGridHero() {
+    const o = GRID.top[0], T = D.tracks.A || {};
+    if (!o) { $("heroes").innerHTML = '<div class="hero"><div class="muted">Noch keine Preise.</div></div>'; return; }
+    const same = GRID.top.filter((x) => Math.abs(x.price_pp - o.price_pp) < 1);
+    const c = GRID.cells[o.dest][`${o.dep_date}|${o.ret_date}`];
+    const lowTxt = T.low_rec == null ? "" : o.price_pp <= T.low_rec + 0.5 ? '<span class="delta down">★ Tiefstwert bisher</span>' : deltaChip(o.price_pp, T.low_rec, `zum Tiefstwert (${fmtEur(T.low_rec)})`);
+    $("heroes").innerHTML = `<article class="hero">
+        <div class="label">Günstigste Reise</div>
+        <div class="price num">${fmtEur(o.price_pp)} <small>pro Person</small></div>
+        <div class="total num">${fmtEur(o.price_pp * N)} für ${N} Personen</div>
+        <div class="deltas">${deltaChip(o.price_pp, T.yesterday_rec, "ggü. gestern")} ${lowTxt}</div>
+        <div class="route">${esc(M.origin)} ⇄ ${esc(destName(o.dest))} · ${fmtDay(o.dep_date)} – ${fmtDay(o.ret_date)} <span class="muted">(${o.stay} Tage)</span></div>
+        ${same.length > 1 ? `<div class="facts">Gleicher Preis auch: ${same.slice(1, 5).map((x) => `${fmtDay(x.dep_date)} – ${fmtDay(x.ret_date)}`).join(", ")}</div>` : ""}
+        <div class="actions"><a class="btn" href="${esc(c.link)}" target="_blank" rel="noopener">Flüge ansehen →</a>
+          <button class="btn ghost" data-detail="${esc(o.key)}" data-rec="1">Details</button></div>
+      </article>`;
+  }
   function renderHeroes() {
+    if (GRID) return renderGridHero();
     const html = Object.keys(D.tracks).map((tr) => {
       const T = D.tracks[tr] || {};
       const o = T.best_rec;
@@ -144,14 +162,20 @@
     const prices = Object.values(map).map((c) => c.p);
     const { lo, hi, t } = scaler(prices);
     const short = (iso) => `${WD[dObj(iso).getDay()]}<br>${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
-    $("matrix").innerHTML = `<thead><tr><th class="corner">Hin ↓ Rück →</th>${GRID.rets.map((r) => `<th>${short(r)}</th>`).join("")}</tr></thead><tbody>${GRID.deps.map((d) => `<tr><td class="day">${fmtDay(d)}</td>${GRID.rets.map((r) => {
+    // Mit begrenzter Reisedauer: Spalte = Dauer (passt aufs Handy), sonst Spalte = Rückflugtag
+    const byStay = GRID.stays && GRID.stays.length;
+    const plus = (iso, n) => { const x = dObj(iso); x.setDate(x.getDate() + n); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+    const cols = byStay ? GRID.stays : GRID.rets;
+    $("matrix").innerHTML = `<thead><tr><th class="corner">${byStay ? "Hinflug" : "Hin ↓ Rück →"}</th>${cols.map((r) => `<th>${byStay ? `${r}<br>Tage` : short(r)}</th>`).join("")}</tr></thead><tbody>${GRID.deps.map((d) => `<tr><td class="day">${fmtDay(d)}</td>${cols.map((col) => {
+      const r = byStay ? plus(d, col) : col;
+      if (!GRID.rets.includes(r)) return "<td></td>";
       const c = map[`${d}|${r}`];
       if (!c) return '<td class="cell empty" title="kein Preis">–</td>';
       const age = c.age ? ` · geprüft vor ${c.age} Tag${c.age > 1 ? "en" : ""}` : " · heute geprüft";
-      return `<td class="cell ${c.p === lo ? "best" : ""}" style="background:${colorFor(t(c.p))}" data-detail="${esc(gridKey(c.dest, `${d}|${r}`))}" data-rec="1" title="${esc(destName(c.dest))}, ${fmtDay(d)}–${fmtDay(r)}${age}">${Math.round(c.p)}</td>`;
+      return `<td class="cell ${c.p === lo ? "best" : ""}" style="background:${colorFor(t(c.p))}" data-detail="${esc(gridKey(c.dest, `${d}|${r}`))}" data-rec="1" title="${esc(destName(c.dest))}, ${fmtDay(d)}–${fmtDay(r)}${age}">${Math.round(c.p)}${byStay ? `<span class="age">${r.slice(8, 10)}.${r.slice(5, 7)}.${c.age ? "*" : ""}</span>` : ""}</td>`;
     }).join("")}</tr>`).join("")}</tbody>`;
     $("mScale").innerHTML = prices.length
-      ? `<span>günstig ${fmtEur(lo)}</span><span class="bar" style="background:linear-gradient(90deg,${colorFor(0)},${colorFor(0.5)},${colorFor(1)})"></span><span>teuer ${fmtEur(hi)}</span><span>· € pro Person, höchstens 1 Stopp pro Richtung · umrandet = günstigstes Feld</span>`
+      ? `<span>günstig ${fmtEur(lo)}</span><span class="bar" style="background:linear-gradient(90deg,${colorFor(0)},${colorFor(0.5)},${colorFor(1)})"></span><span>teuer ${fmtEur(hi)}</span><span>· € pro Person, höchstens 1 Stopp pro Richtung · umrandet = günstigstes Feld${byStay ? " · kleine Zahl = Rückflugtag" : ""}${GRID.fresh < GRID.checked ? " · * = Preis von einem früheren Tag" : ""}</span>`
       : "Noch keine Preise.";
     const top = GRID.top.filter((x) => X.dest === "all" || x.dest === X.dest);
     $("mTop").innerHTML = `<thead><tr><th>p. P.</th><th>für ${N}</th><th>Ziel</th><th>Hin</th><th>Rück</th><th>Tage</th><th>Änderung</th><th>geprüft</th></tr></thead><tbody>${top.map((x) => {
@@ -164,6 +188,8 @@
     $("oldGridCard").hidden = true;
     for (const id of ["cTrack", "cRec", "rTrack"]) $(id).hidden = true;
     $("mStatus").textContent = `${GRID.fresh} von ${GRID.total} Kombinationen am letzten Tag geprüft` + (GRID.checked < GRID.total ? `, ${GRID.checked} insgesamt vorhanden` : "");
+    if (GRID.stays && GRID.stays.length) $("mTitle").textContent = `Alle Reisen mit ${GRID.stays[0]} bis ${GRID.stays[GRID.stays.length - 1]} Tagen`;
+    $("mDest").hidden = GRID.dests.length < 2;
     seg($("mDest"), [["all", "Günstigstes Ziel"], ...GRID.dests.map((d) => [d, NAMES[d] || d])], X.dest, (v) => { X.dest = v; renderMatrix(); });
     renderMatrix();
   }
@@ -172,14 +198,13 @@
     const c = (GRID?.cells[dest] || {})[`${dep}|${ret}`];
     if (!c) return;
     const ymd = (iso) => iso.slice(2).replaceAll("-", "");
-    const q = encodeURIComponent(`Flights from ${M.origin} to ${dest} on ${dep} through ${ret} economy`);
     $("detailBody").innerHTML = `
       <h2>${esc(M.origin)} ⇄ ${esc(destName(dest))}</h2>
       <p class="muted">${fmtDay(dep)} – ${fmtDay(ret)} · ${Math.round((dObj(ret) - dObj(dep)) / 864e5)} Tage</p>
       <p><span style="font-size:1.8rem;font-weight:700">${fmtEur(c.p)}</span> pro Person · ${fmtEur(c.p * N)} für ${N}</p>
       <p class="small">${c.prev ? `Vorher ${fmtEur(c.prev)} (${fmtDay(c.prev_date)}) · ` : ""}Tiefstwert ${fmtEur(c.low)} (${fmtDay(c.low_date)}) · geprüft ${c.age ? `vor ${c.age} Tag${c.age > 1 ? "en" : ""}` : "heute"}</p>
-      <p class="small muted">Günstigster Preis bei Google Flüge mit höchstens 1 Stopp. Airline und Flugzeiten sucht die App nur für die günstigsten Kombinationen.</p>
-      <p><a class="btn" href="https://www.google.com/travel/flights?q=${q}&hl=de&curr=EUR" target="_blank" rel="noopener">Bei Google Flüge ansehen →</a>
+      <p class="small muted">Günstigster Preis bei Google Flüge mit höchstens 1 Stopp. Airline, Flugzeiten und Zielflughafen zeigt Google Flüge über den Knopf. Günstige Flüge können lange Umstiege haben.</p>
+      <p><a class="btn" href="${esc(c.link)}" target="_blank" rel="noopener">Bei Google Flüge ansehen →</a>
       <a class="btn ghost" href="https://www.skyscanner.de/transport/fluge/${esc(M.origin.toLowerCase())}/${esc(dest.toLowerCase())}/${ymd(dep)}/${ymd(ret)}/" target="_blank" rel="noopener">Bei Skyscanner vergleichen →</a></p>`;
     $("detail").showModal();
   }
@@ -310,7 +335,7 @@
       borderColor: SERIES[n] || "#9c9c9c",
       backgroundColor: SERIES[n] || "#9c9c9c",
       borderWidth: 2, pointRadius: dates.length > 40 ? 0 : 3, pointHoverRadius: 5, spanGaps: true, tension: 0.2,
-      hidden: !["HAN", "SGN", "DAD", "Gabelflug"].includes(n),
+      hidden: !["VN", "HAN", "SGN", "DAD", "Gabelflug"].includes(n),
     }));
     const labels = dates.map((d) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`);
     if (!window.Chart) { $("chart").replaceWith(Object.assign(document.createElement("p"), { className: "muted", textContent: "Diagramm-Bibliothek nicht geladen (offline?) – Tabelle unten nutzen." })); }
@@ -346,7 +371,7 @@
     const m = D.movers || [];
     if (!m.length) { $("movers").innerHTML = '<p class="muted">Noch keine Vergleichswerte (frühestens nach dem zweiten Lauf).</p>'; return; }
     $("movers").innerHTML = `<div class="movers">${m.map((x) => `<div class="mover" data-detail="${esc(x.key)}" data-rec="${x.recommended ? 1 : 0}" style="cursor:pointer">
-      <div><b>${esc(x.route)}</b> <span class="muted small">Spur ${x.track}</span><br><span class="small muted">${fmtDay(x.dep_date)} – ${fmtDay(x.ret_date)}${x.stay ? ` · ${x.stay} Tage` : ""} · vorher ${fmtEur(x.before)} (${x.before_date.slice(8, 10)}.${x.before_date.slice(5, 7)}.)</span></div>
+      <div><b>${GRID ? `${esc(M.origin)} ⇄ ${esc(destName(x.dest))}` : esc(x.route)}</b>${GRID ? "" : ` <span class="muted small">Spur ${x.track}</span>`}<br><span class="small muted">${fmtDay(x.dep_date)} – ${fmtDay(x.ret_date)}${x.stay ? ` · ${x.stay} Tage` : ""} · vorher ${fmtEur(x.before)} (${x.before_date.slice(8, 10)}.${x.before_date.slice(5, 7)}.)</span></div>
       <div class="chg ${x.delta < 0 ? "down" : "up"}">${x.delta < 0 ? "▼" : "▲"} ${fmtEur(Math.abs(x.delta))}<br><span class="small">${x.pct > 0 ? "+" : ""}${x.pct.toFixed(1)} % → ${fmtEur(x.now)}</span></div>
     </div>`).join("")}</div>`;
   }
@@ -402,6 +427,8 @@
     };
   }
   function setupRank() {
+    // Ohne Detailsuche gibt es keine Einzelflüge aufzulisten
+    if (GRID && !D.tracks.A?.ranking_any?.length) { $("rank").closest("section").hidden = true; return; }
     seg($("rTrack"), [["A", "Spur A"], ["B", "Spur B"]], R.track, (v) => { R.track = v; renderRank(); });
     seg($("rList"), [["rec", "Empfehlung"], ["any", "absolut günstigst"]], R.list, (v) => { R.list = v; renderRank(); });
     renderRank();
@@ -410,7 +437,7 @@
   // ---------------------------------------------------------------- Gegencheck
   function renderCrosscheck() {
     const [day, cc] = D.crosscheck || [];
-    if (!day || !cc) { $("ccCard").style.display = "none"; return; }
+    if (!day || !cc || (GRID && day !== M.data_day)) { $("ccCard").style.display = "none"; return; }
     if (cc.grid) {
       $("ccTitle").textContent = "Vergleich mit Fluege.de";
       $("ccHint").textContent = "für die günstigsten Kombinationen des Tages";

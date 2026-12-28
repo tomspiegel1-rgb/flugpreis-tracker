@@ -100,6 +100,16 @@ class Config:
         return [date.fromordinal(n) for n in range(a.toordinal(), b.toordinal() + 1)]
 
     @property
+    def stays(self) -> tuple[int, ...]:
+        """Erlaubte Reisedauern in Tagen; leer = keine Einschränkung."""
+        a, b = self.grid.get("stay_min"), self.grid.get("stay_max")
+        return tuple(range(int(a), int(b) + 1)) if a and b else ()
+
+    def country(self, dest: str) -> dict:
+        """Für Länder wie "VN": Google-Kennung und Flughäfen; für Flughäfen leer."""
+        return self.raw.get("destinations", {}).get("countries", {}).get(dest, {})
+
+    @property
     def track_names(self) -> tuple[str, ...]:
         return ("A",) if self.grid_on else ("A", "B")
 

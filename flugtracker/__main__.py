@@ -204,6 +204,8 @@ def _test_api(cfg) -> int:
         if not priced:
             print("Keine Preise im Raster – Datenquelle prüfen!")
             return 1
+        if cfg.free_plan:
+            return 0
     opts = prov.search(q)
     picked = select_offers(q, opts, prov.name, cfg, keep=5)
     print(f"{len(opts)} Flüge erhalten, {prov.calls} Abfrage(n) verbraucht.")

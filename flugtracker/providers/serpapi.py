@@ -16,6 +16,7 @@ from ..models import BookingOption, FlightOption, Query, Segment
 from .base import Provider, google_flights_link, has_self_transfer_marker, layovers_from_segments
 
 BASE_URL = "https://serpapi.com/search"
+ACCOUNT_URL = "https://serpapi.com/account.json"
 
 
 def parse_flights(payload: dict) -> list[FlightOption]:
@@ -116,12 +117,24 @@ class SerpApiProvider(Provider):
         self.usd_per_call = usd_per_call
         self._lock = threading.Lock()
 
+    def quota(self, today) -> tuple[int, int] | None:
+        """Kontostand abfragen (kostet keine Suche). Schlägt das fehl, zählt die eigene Statistik."""
+        try:
+            a = request_json(ACCOUNT_URL, params={"api_key": self.api_key}, timeout=30)
+            return int(a["total_searches_left"]), (date.fromisoformat(a["plan_renewal_date"][:10]) - today).days
+        except (ApiError, KeyError, TypeError, ValueError):
+            return None
+
     def grid(self, job) -> dict:
         t = self.cfg.trip
+        if len(job.stays) == 1:   # eine Reisedauer, alle Hinflugtage
+            span = {"round_trip_days": job.stays[0], "date_range_end": job.deps[-1].isoformat()}
+        else:                     # ein Hinflugtag, alle Rückflugtage
+            span = {"fixed_outbound_date": "true", "date_range_end": job.rets[-1].isoformat()}
         return parse_grid(self._call({
             "engine": "google_flights_calendar", "api_key": self.api_key, "type": 1,
-            "departure_id": self.cfg.origin, "arrival_id": job.dest, "fixed_outbound_date": "true",
-            "date_range_start": job.deps[0].isoformat(), "date_range_end": job.rets[-1].isoformat(),
+            "departure_id": self.cfg.origin, "arrival_id": self.cfg.country(job.dest).get("id", job.dest),
+            "date_range_start": job.deps[0].isoformat(), **span,
             "adults": 1, "travel_class": 1, "stops": int(self.cfg.filters.get("max_stops", 1)) + 1,
             "currency": t.get("currency", "EUR"), "hl": t.get("language", "de"), "gl": t.get("country", "de")}))
 

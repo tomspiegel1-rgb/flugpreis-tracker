@@ -2,11 +2,11 @@ name: Täglicher Preis-Check
 
 on:
   schedule:
-    # GitHub rechnet in UTC. Zwei Zeiten, damit es Sommer (MESZ) wie Winter (MEZ)
-    # ca. 7 Uhr deutscher Zeit ist. Das Programm läuft pro Tag nur einmal
+    # GitHub rechnet in UTC und startet geplante Läufe oft Stunden zu spät (im Dezember 2026
+    # 6 bis 9 Stunden). Deshalb viele Startversuche ab dem Vorabend: Der erste, der nach 7 Uhr
+    # deutscher Zeit wirklich losläuft, fragt ab. Alle anderen enden sofort
     # (zu früh → überspringen, schon gelaufen → überspringen).
-    - cron: "5 5 * * *"
-    - cron: "5 6 * * *"
+    - cron: "17 20-23,0-9 * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -82,6 +82,7 @@ jobs:
           fi
 
       - name: Daten speichern (commit)
+        id: save
         if: always() && github.event_name != 'push'
         run: |
           git config user.name "flugpreis-bot"
@@ -90,25 +91,27 @@ jobs:
           if git diff --cached --quiet; then
             echo "Keine neuen Daten."
           else
+            echo "ran=true" >> "$GITHUB_OUTPUT"
             git commit -m "Preise $(TZ=Europe/Berlin date +%F)"
             git pull --rebase --autostash
             git push
           fi
 
+      # Übersprungene Startversuche bauen nichts neu und melden auch keinen alten Fehler noch einmal
       - name: Dashboard bauen
-        if: always()
+        if: always() && (github.event_name == 'push' || steps.save.outputs.ran == 'true')
         run: python -m flugtracker build
 
       - uses: actions/configure-pages@v5
-        if: always()
+        if: always() && (github.event_name == 'push' || steps.save.outputs.ran == 'true')
       - uses: actions/upload-pages-artifact@v3
-        if: always()
+        if: always() && (github.event_name == 'push' || steps.save.outputs.ran == 'true')
         with:
           path: site
       - id: deploy
-        if: always()
+        if: always() && (github.event_name == 'push' || steps.save.outputs.ran == 'true')
         uses: actions/deploy-pages@v4
 
       - name: Status prüfen
-        if: github.event_name != 'push'
+        if: steps.save.outputs.ran == 'true'
         run: python -m flugtracker status

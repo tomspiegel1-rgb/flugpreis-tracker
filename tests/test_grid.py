@@ -181,6 +181,13 @@ class RunTest(unittest.TestCase):
         self.assertEqual(len(plan_grid(c, date(2027, 1, 24), 240, checked, (250, 31)).jobs), 8)
         self.assertIn("aufgebraucht", plan_grid(c, date(2027, 1, 23), 0, checked, (0, 1)).reason)
 
+    def test_missing_part_is_fetched_first_and_only_once_per_day(self):
+        c, day = conf("serpapi"), date(2026, 12, 28)
+        jobs = all_jobs(c)
+        self.assertEqual(len(plan_grid(c, day, 0, {"alt": "2026-12-27"}, (187, 27)).jobs), 8)
+        checked = {j.key: day.isoformat() for j in jobs[:7]}
+        self.assertEqual(plan_grid(c, day, 0, checked, (180, 27)).jobs, [jobs[7]])
+
     def test_mail_lists_every_trip_with_price_and_link(self):
         c = conf("serpapi")
         for d in (1, 2):

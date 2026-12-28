@@ -112,10 +112,14 @@ def plan_grid(cfg: Config, day: date, used: int, checked: dict[str, str],
         left = max(0, quota[0])
     jobs = sorted(all_jobs(cfg), key=lambda j: checked.get(j.key, ""))
     if cfg.free_plan:
+        # Zweiter Lauf am selben Tag: nur nachholen, was heute noch fehlt
+        jobs = [j for j in jobs if checked.get(j.key) != day.isoformat()] or jobs
         # Beim allerersten Lauf einmal alles, danach gleichmäßig
         allowed = min(left, free_per_day(cfg) if checked else len(jobs) + detail_calls(cfg))
         if quota and checked:
             allowed = min(allowed, math.ceil(left / max(1, quota[1])))  # lieber täglich 7 von 8 als am Ende gar nichts
+            # Noch nie geprüfte Teile sofort holen, sonst fehlen ihre Preise ganz
+            allowed = max(allowed, min(left, free_per_day(cfg), sum(j.key not in checked for j in jobs)))
     else:
         allowed = left // days_left
     chosen = jobs[:max(0, allowed - detail_calls(cfg))]
